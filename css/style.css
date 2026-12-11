@@ -725,6 +725,40 @@ body::after {
   margin-left: auto;
 }
 
+.voicepad .hand-btn + .hand-btn {
+  margin-left: 8px;
+}
+
+#voiceOfflineBtn {
+  background: var(--purple);
+  color: #fff;
+  box-shadow: 0 5px 0 #5B3FE0, 0 8px 16px rgba(124, 92, 255, 0.3);
+}
+
+.voicepad.offline .voice-mic {
+  background: linear-gradient(140deg, #7FB8FF, #4C7DFF);
+  box-shadow: 0 10px 20px rgba(76, 125, 255, 0.32);
+}
+
+.voicepad.offline.listening .voice-mic {
+  animation: voicePulseBlue 1.2s ease-in-out infinite;
+}
+
+.voicepad.loading .voice-mic {
+  animation: voicePulseBlue 1s ease-in-out infinite;
+}
+
+@keyframes voicePulseBlue {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 10px 20px rgba(76, 125, 255, 0.32), 0 0 0 0 rgba(76, 125, 255, 0.4);
+  }
+  50% {
+    transform: scale(1.06);
+    box-shadow: 0 10px 20px rgba(76, 125, 255, 0.32), 0 0 0 18px rgba(76, 125, 255, 0);
+  }
+}
+
 /* ---------- 一轮结束 ---------- */
 
 #screen-round-end {

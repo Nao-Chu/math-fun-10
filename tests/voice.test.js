@@ -41,4 +41,11 @@ test('语音答案：句子中提取', function () {
   assert.strictEqual(parseAnswer(null), null);
 });
 
+test('语音答案：取句子里最后一个数字', function () {
+  assert.strictEqual(parseAnswer('嗯，等于六'), 6);
+  assert.strictEqual(parseAnswer('八加八等于十六'), 16);
+  assert.strictEqual(parseAnswer('一 六'), 6);
+  assert.strictEqual(parseAnswer('十九'), null);
+});
+
 console.log('\n全部 ' + passed + ' 项语音测试通过 ✅');

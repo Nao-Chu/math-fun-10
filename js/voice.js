@@ -7,36 +7,30 @@
     '五': 5, '六': 6, '七': 7, '八': 8, '九': 9
   };
 
-  function inRange(n) {
-    return typeof n === 'number' && n >= 0 && n <= 18 ? n : null;
-  }
+  var NUM_CHAR = '[〇零一二两三四五六七八九]';
 
-  // 从一句话里认出 0~18 的答案，认不出返回 null
+  // 从一句话里认出 0~18 的答案：取最后一个数字，兼容「嗯，等于六」
   function parseAnswer(text) {
     if (typeof text !== 'string' || !text) return null;
     var s = text.replace(/\s+/g, '');
-    var m = s.match(/\d+/);
-    if (m) {
-      var n = parseInt(m[0], 10);
-      if (n >= 0 && n <= 18) return n;
+    if (/[百千]/.test(s)) return null;
+    var re = new RegExp('\\d+|(' + NUM_CHAR + ')?十(' + NUM_CHAR + ')?|' + NUM_CHAR, 'g');
+    var result = null;
+    var m;
+    while ((m = re.exec(s)) !== null) {
+      var value;
+      if (/^\d+$/.test(m[0])) {
+        value = parseInt(m[0], 10);
+      } else if (m[0].indexOf('十') !== -1) {
+        var tens = m[1] !== undefined ? CN_DIGITS[m[1]] * 10 : 10;
+        var unit = m[2] !== undefined ? CN_DIGITS[m[2]] : 0;
+        value = tens + unit;
+      } else {
+        value = CN_DIGITS[m[0]];
+      }
+      if (value >= 0 && value <= 18) result = value;
     }
-    var chars = Array.from(s);
-    for (var i = 0; i < chars.length; i++) {
-      var ch = chars[i];
-      if (CN_DIGITS[ch] !== undefined && chars[i + 1] === '十') {
-        var tail = i + 2 < chars.length ? CN_DIGITS[chars[i + 2]] : undefined;
-        return inRange(CN_DIGITS[ch] * 10 + (tail === undefined ? 0 : tail));
-      }
-      if (CN_DIGITS[ch] !== undefined && (chars[i + 1] === '百' || chars[i + 1] === '千')) {
-        return null;
-      }
-      if (ch === '十') {
-        var next = i + 1 < chars.length ? CN_DIGITS[chars[i + 1]] : undefined;
-        return inRange(10 + (next === undefined ? 0 : next));
-      }
-      if (CN_DIGITS[ch] !== undefined) return CN_DIGITS[ch];
-    }
-    return null;
+    return result;
   }
 
   function VoicePad(opts) {
@@ -83,10 +77,12 @@
       if (value !== null) self.onAnswer(value);
     };
     rec.onerror = function (e) {
-      if (e.error === 'not-allowed' || e.error === 'service-not-allowed' ||
-        e.error === 'language-not-supported') {
+      if (e.error === 'not-allowed') {
         self.failed = true;
         self.onState('blocked');
+      } else if (e.error === 'service-not-allowed' || e.error === 'language-not-supported') {
+        self.failed = true;
+        self.onState('service');
       } else if (e.error === 'network') {
         self.failed = true;
         self.onState('network');
