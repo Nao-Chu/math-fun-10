@@ -163,7 +163,7 @@
     if (this.clipFailed[name]) return Promise.resolve(null);
     var ctx = this._getCtx();
     if (!ctx || !global.fetch) return Promise.resolve(null);
-    this.clipPending[name] = fetch(VOICE_DIR + name + '.wav')
+    this.clipPending[name] = fetch(VOICE_DIR + name + '.mp3')
       .then(function (res) {
         if (!res.ok) throw new Error('HTTP ' + res.status);
         return res.arrayBuffer();

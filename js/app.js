@@ -549,7 +549,7 @@
         updateChallengeInfo();
         scheduleAdvance(240);
       } else {
-        scheduleAdvance(1100);
+        scheduleAdvance(900);
       }
     } else {
       day.wrong += 1;
@@ -570,7 +570,7 @@
       save();
       setPadEnabled(false);
       updateChallengeInfo();
-      scheduleAdvance(session.mode === 'challenge' ? 900 : 5300);
+      scheduleAdvance(session.mode === 'challenge' ? 900 : 3300);
     }
   }
 
