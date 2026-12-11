@@ -3,6 +3,7 @@
   'use strict';
 
   var VOICE_DIR = 'assets/voice/';
+  var VOICE_VERSION = '20261211-1';
   var VOICE_CLIPS = [
     'praise_1', 'praise_2', 'praise_3', 'praise_4', 'praise_5', 'praise_6',
     'wrong_1', 'wrong_2', 'wrong_3',
@@ -34,7 +35,6 @@
     this.clipSources = [];
     this.clipCache = {};
     this.clipPending = {};
-    this.clipFailed = {};
   }
 
   SoundEngine.prototype._getCtx = function () {
@@ -160,10 +160,9 @@
     var self = this;
     if (this.clipCache[name]) return Promise.resolve(this.clipCache[name]);
     if (this.clipPending[name]) return this.clipPending[name];
-    if (this.clipFailed[name]) return Promise.resolve(null);
     var ctx = this._getCtx();
     if (!ctx || !global.fetch) return Promise.resolve(null);
-    this.clipPending[name] = fetch(VOICE_DIR + name + '.mp3')
+    this.clipPending[name] = fetch(VOICE_DIR + name + '.mp3?v=' + VOICE_VERSION)
       .then(function (res) {
         if (!res.ok) throw new Error('HTTP ' + res.status);
         return res.arrayBuffer();
@@ -175,10 +174,11 @@
       })
       .then(function (audio) {
         self.clipCache[name] = audio;
+        self.clipPending[name] = null;
         return audio;
       })
       .catch(function () {
-        self.clipFailed[name] = true;
+        self.clipPending[name] = null;
         return null;
       });
     return this.clipPending[name];
