@@ -126,6 +126,7 @@
   var calSelected = '';
 
   var PRAISE = ['太棒了！', '答对啦！', '真厉害！', '好聪明！', '完美！', '答得漂亮！'];
+  var WRONG_VOICE = ['哎呀，再想想哦，答案是', '差一点点，正确答案是', '没关系，我们再来，答案是'];
   var CONFETTI_COLORS = ['#FF7A59', '#FFC93C', '#2EC4B6', '#7C5CFF', '#FF5C8A', '#4EA8FF'];
 
   function pick(list) {
@@ -244,6 +245,10 @@
     renderHome();
     showScreen('home');
     sound.click();
+    if (profile.soundOn) {
+      sound.startMusic();
+      sound.speak('欢迎你，' + root.currentUser + '！');
+    }
   }
 
   function loginFailed() {
@@ -266,6 +271,8 @@
   function logout() {
     root.currentUser = '';
     profile = null;
+    sound.stopMusic();
+    sound.cancelSpeech();
     save();
     renderLogin();
     showScreen('login');
@@ -527,8 +534,10 @@
       }
       btn.classList.add('right');
       els.questionCard.classList.add('correct');
-      els.feedback.textContent = pick(PRAISE) + ' ⭐';
+      var praise = pick(PRAISE);
+      els.feedback.textContent = praise + ' ⭐';
       sound.correct();
+      sound.speak(praise);
       confettiBurst(session.mode === 'challenge' ? 5 : 8);
       updateDots();
       save();
@@ -548,6 +557,7 @@
       els.questionCard.classList.add('wrong');
       els.feedback.textContent = '再想想～ 正确答案是 ' + q.answer;
       sound.wrong();
+      sound.speak(pick(WRONG_VOICE) + ' ' + q.answer + '。');
       updateDots();
       save();
       setPadEnabled(false);
@@ -603,6 +613,9 @@
     setTimeout(function () {
       sound.taskWin();
     }, 450);
+    setTimeout(function () {
+      sound.speak('今日任务完成，你太棒啦！');
+    }, 1000);
   }
 
   // ---------- 一轮结束 ----------
@@ -684,6 +697,9 @@
     confettiBurst(correct === total ? 40 : 18);
     if (correct === total) {
       sound.roundWin();
+      setTimeout(function () {
+        sound.speak('全部答对，太厉害啦！');
+      }, 500);
     } else {
       sound.click();
     }
@@ -757,6 +773,9 @@
     } else {
       sound.roundWin();
     }
+    setTimeout(function () {
+      sound.speak('挑战完成，答对 ' + finished.correct + ' 题！');
+    }, 500);
     if (goalJustDone) showCelebration();
   }
 
@@ -1105,6 +1124,21 @@
     buildKeypad();
     renderLocalAccounts();
 
+    window.__mathfunSound = sound;
+
+    document.addEventListener('pointerdown', function () {
+      if (profile && profile.soundOn && !sound.musicPlaying) sound.startMusic();
+    }, { once: true });
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) {
+        sound.stopMusic();
+        sound.cancelSpeech();
+      } else if (profile && profile.soundOn) {
+        sound.startMusic();
+      }
+    });
+
     els.loginBtn.addEventListener('click', function () {
       attemptLogin();
     });
@@ -1132,7 +1166,13 @@
       sound.enabled = profile.soundOn;
       save();
       renderHome();
-      if (sound.enabled) sound.click();
+      if (profile.soundOn) {
+        sound.startMusic();
+        sound.click();
+      } else {
+        sound.stopMusic();
+        sound.cancelSpeech();
+      }
     });
 
     els.startBtn.addEventListener('click', function () {
