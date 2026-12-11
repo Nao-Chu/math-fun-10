@@ -75,6 +75,13 @@
     handHint: $('handHint'),
     handClear: $('handClear'),
     handSubmit: $('handSubmit'),
+    // 语音答题
+    modeVoiceBtn: $('modeVoiceBtn'),
+    voicepad: $('voicepad'),
+    voiceTranscript: $('voiceTranscript'),
+    voicePreview: $('voicePreview'),
+    voiceHint: $('voiceHint'),
+    voiceRetry: $('voiceRetry'),
     // 一轮结束
     stars: $('stars'),
     roundTitle: $('roundTitle'),
@@ -138,6 +145,7 @@
   var calSelected = '';
   var handNet = new window.Handwrite.DigitNet();
   var handpad = null;
+  var voicepad = null;
 
   var PRAISE = ['哇塞，太棒啦！', '哇塞，答对啦！', '好厉害呀！', '真聪明呀！', '绝啦，完美！', '哇塞，答得漂亮！'];
   var PRAISE_CLIPS = ['praise_1', 'praise_2', 'praise_3', 'praise_4', 'praise_5', 'praise_6'];
@@ -244,6 +252,13 @@
     renderLocalAccounts();
   }
 
+  function normalizeInputMode() {
+    if (profile && profile.inputMode === 'voice' && !voiceSupported()) {
+      profile.inputMode = 'keypad';
+      save();
+    }
+  }
+
   function doLogin(name, avatar) {
     var res = core.loginUser(root, name, avatar || loginAvatar);
     if (!res.ok) {
@@ -251,6 +266,7 @@
       return;
     }
     profile = res.profile;
+    normalizeInputMode();
     root.currentUser = res.username;
     sound.enabled = profile.soundOn;
     save();
@@ -404,10 +420,17 @@
     applyDifficulty();
   }
 
-  // ---------- 手写输入 ----------
+  // ---------- 输入方式 ----------
 
   function currentInputMode() {
-    return profile && profile.inputMode === 'hand' ? 'hand' : 'keypad';
+    if (!profile) return 'keypad';
+    if (profile.inputMode === 'hand') return 'hand';
+    if (profile.inputMode === 'voice' && voiceSupported()) return 'voice';
+    return 'keypad';
+  }
+
+  function voiceSupported() {
+    return !!(window.MathVoice && window.MathVoice.VoicePad.supported());
   }
 
   function ensureHandModel() {
@@ -428,12 +451,16 @@
 
   function applyInputMode(mode) {
     var hand = mode === 'hand';
-    els.keypad.hidden = hand;
+    var voice = mode === 'voice';
+    els.keypad.hidden = hand || voice;
     els.handpad.hidden = !hand;
-    els.modeKeypadBtn.classList.toggle('active', !hand);
+    els.voicepad.hidden = !voice;
+    els.modeKeypadBtn.classList.toggle('active', !hand && !voice);
     els.modeHandBtn.classList.toggle('active', hand);
-    els.modeKeypadBtn.setAttribute('aria-pressed', String(!hand));
+    els.modeVoiceBtn.classList.toggle('active', voice);
+    els.modeKeypadBtn.setAttribute('aria-pressed', String(!hand && !voice));
     els.modeHandBtn.setAttribute('aria-pressed', String(hand));
+    els.modeVoiceBtn.setAttribute('aria-pressed', String(voice));
     if (hand) {
       ensureHandModel();
       handpad.resize();
@@ -441,11 +468,20 @@
     } else {
       handpad.setEnabled(false);
     }
+    if (voice) {
+      voicepad.setEnabled(!locked);
+    } else {
+      voicepad.setEnabled(false);
+    }
   }
 
   function setInputMode(mode) {
     if (!profile) return;
-    mode = mode === 'hand' ? 'hand' : 'keypad';
+    if (mode === 'voice' && !voiceSupported()) {
+      els.feedback.textContent = '这个浏览器不支持语音，先用按键吧';
+      return;
+    }
+    mode = mode === 'hand' ? 'hand' : mode === 'voice' ? 'voice' : 'keypad';
     if (mode !== currentInputMode()) {
       profile.inputMode = mode;
       save();
@@ -453,6 +489,61 @@
     }
     applyInputMode(mode);
   }
+
+  // ---------- 语音输入 ----------
+
+  function setVoiceListening(on) {
+    els.voicepad.classList.toggle('listening', on);
+  }
+
+  function renderVoiceState(state) {
+    if (state === 'listening') {
+      setVoiceListening(true);
+      els.voiceHint.textContent = '我在听，说「七」或者「7」';
+      if (!els.voicePreview.textContent || els.voicePreview.textContent === '?') {
+        els.voiceTranscript.textContent = '对着麦克风说出答案';
+      }
+      return;
+    }
+    setVoiceListening(false);
+    if (state === 'blocked') {
+      els.voiceHint.textContent = '麦克风没打开，先用按键吧';
+      els.voiceTranscript.textContent = '需要允许麦克风权限';
+      if (profile && profile.inputMode === 'voice') {
+        profile.inputMode = 'keypad';
+        save();
+      }
+      applyInputMode('keypad');
+      els.feedback.textContent = '麦克风没打开，先按键回答吧';
+    } else if (state === 'network' || state === 'no-mic') {
+      els.voiceHint.textContent = '语音暂时用不了，先按键吧';
+      els.voiceTranscript.textContent = '语音服务连接不上';
+      if (profile && profile.inputMode === 'voice') {
+        profile.inputMode = 'keypad';
+        save();
+      }
+      applyInputMode('keypad');
+      els.feedback.textContent = '语音暂时用不了，先按键回答吧';
+    } else if (state === 'idle') {
+      els.voiceHint.textContent = locked ? '听到答案会自动提交' : '点「重新听」继续';
+    }
+  }
+
+  function renderVoiceTranscript(text, isFinal) {
+    els.voiceTranscript.textContent = '听到：' + text;
+    var value = window.MathVoice.parseAnswer(text);
+    if (value !== null) els.voicePreview.textContent = String(value);
+    if (isFinal) els.voiceHint.textContent = value !== null ? '听到答案啦' : '再说一遍试试';
+  }
+
+  function submitVoiceAnswer(value) {
+    if (!session || locked || !voicepad) return;
+    if (value < 0 || value > 18) return;
+    voicepad.setEnabled(false);
+    handleAnswer(value, null);
+  }
+
+  // ---------- 手写输入 ----------
 
   function renderHandResult(result, status) {
     els.handpad.classList.toggle('has-ink', !!(handpad && handpad.strokes.length));
@@ -599,6 +690,11 @@
     setPadEnabled(true);
     locked = false;
     handpad.clear();
+    els.voicePreview.textContent = '?';
+    els.voiceTranscript.textContent = '对着麦克风说出答案';
+    els.voiceHint.textContent = '听到答案会自动提交';
+    // 语音模式开听前停掉上一题的语音，避免麦克风把自己的播报当成答案
+    if (currentInputMode() === 'voice') sound.cancelSpeech();
     applyInputMode(currentInputMode());
     questionShownAt = performance.now();
     startTicker();
@@ -639,6 +735,7 @@
 
     locked = true;
     handpad.setEnabled(false);
+    voicepad.setEnabled(false);
     session.totalMs += responseMs;
     session.answered += 1;
     updateTimer();
@@ -760,6 +857,7 @@
     locked = false;
     setPadEnabled(false);
     handpad.setEnabled(false);
+    voicepad.setEnabled(false);
 
     var day = dayStats();
     day.rounds += 1;
@@ -852,6 +950,7 @@
     advanceTimer = null;
     setPadEnabled(false);
     handpad.setEnabled(false);
+    voicepad.setEnabled(false);
 
     var day = dayStats();
     day.challengePlays += 1;
@@ -1253,6 +1352,7 @@
     session = null;
     locked = false;
     handpad.setEnabled(false);
+    voicepad.setEnabled(false);
     renderHome();
     showScreen('home');
   }
@@ -1266,8 +1366,15 @@
       net: handNet,
       onChange: renderHandResult
     });
+    voicepad = new window.MathVoice.VoicePad({
+      onAnswer: submitVoiceAnswer,
+      onTranscript: renderVoiceTranscript,
+      onState: renderVoiceState
+    });
+    els.modeVoiceBtn.hidden = !voicepad.supported;
     window.__mathfunHand = handpad;
     window.__mathfunHandNet = handNet;
+    window.__mathfunVoice = voicepad;
     renderLocalAccounts();
 
     window.__mathfunSound = sound;
@@ -1367,6 +1474,19 @@
       setInputMode('hand');
     });
 
+    els.modeVoiceBtn.addEventListener('click', function () {
+      setInputMode('voice');
+    });
+
+    els.voiceRetry.addEventListener('click', function () {
+      if (!session || locked || !voicepad) return;
+      sound.click();
+      els.voicePreview.textContent = '?';
+      els.voiceHint.textContent = '我在听，说「七」或者「7」';
+      els.voiceTranscript.textContent = '对着麦克风说出答案';
+      voicepad.retry();
+    });
+
     els.handClear.addEventListener('click', function () {
       if (!session || locked) return;
       sound.click();
@@ -1445,6 +1565,7 @@
 
     if (root.currentUser && root.users[root.currentUser]) {
       profile = root.users[root.currentUser];
+      normalizeInputMode();
       sound.enabled = profile.soundOn;
       if (profile.soundOn) sound.preloadVoice();
       ensureHandModel();

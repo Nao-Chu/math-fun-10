@@ -653,6 +653,78 @@ body::after {
   cursor: default;
 }
 
+/* ---------- 语音答题 ---------- */
+
+.voice-board {
+  background: #fff;
+  border-radius: 22px;
+  box-shadow: var(--shadow), inset 0 0 0 2px #EFE6F8;
+  height: clamp(170px, 30vh, 260px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 20px;
+}
+
+.voice-mic {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 40px;
+  background: linear-gradient(140deg, #FF9A62, var(--coral));
+  box-shadow: 0 10px 20px rgba(242, 91, 57, 0.3);
+}
+
+.voicepad.listening .voice-mic {
+  animation: voicePulse 1.2s ease-in-out infinite;
+}
+
+@keyframes voicePulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 10px 20px rgba(242, 91, 57, 0.3), 0 0 0 0 rgba(242, 91, 57, 0.4);
+  }
+  50% {
+    transform: scale(1.06);
+    box-shadow: 0 10px 20px rgba(242, 91, 57, 0.3), 0 0 0 18px rgba(242, 91, 57, 0);
+  }
+}
+
+.voice-transcript {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.4;
+  min-height: 22px;
+}
+
+#voicePreview {
+  font-size: 27px;
+  font-weight: 900;
+  line-height: 1.1;
+  color: var(--purple);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+#voiceHint {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.25;
+}
+
+.voicepad .hand-btn {
+  margin-left: auto;
+}
+
 /* ---------- 一轮结束 ---------- */
 
 #screen-round-end {

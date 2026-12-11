@@ -114,6 +114,7 @@
     <div class="input-switch" id="inputSwitch" role="group" aria-label="选择答题方式">
       <button class="switch-btn active" id="modeKeypadBtn" type="button" aria-pressed="true">⌨️ 按键</button>
       <button class="switch-btn" id="modeHandBtn" type="button" aria-pressed="false">✍️ 手写</button>
+      <button class="switch-btn" id="modeVoiceBtn" type="button" aria-pressed="false">🎤 语音</button>
     </div>
 
     <div class="keypad" id="keypad"></div>
@@ -130,6 +131,20 @@
         </div>
         <button class="hand-btn" id="handClear" type="button">🧽 擦掉</button>
         <button class="hand-btn primary" id="handSubmit" type="button" disabled>✅ 确定</button>
+      </div>
+    </div>
+
+    <div class="voicepad" id="voicepad" hidden>
+      <div class="voice-board" id="voiceBoard">
+        <div class="voice-mic" aria-hidden="true">🎤</div>
+        <div class="voice-transcript" id="voiceTranscript">对着麦克风说出答案</div>
+      </div>
+      <div class="hand-bar">
+        <div class="hand-result">
+          <span id="voicePreview">?</span>
+          <small id="voiceHint">听到答案会自动提交</small>
+        </div>
+        <button class="hand-btn" id="voiceRetry" type="button">🎤 重新听</button>
       </div>
     </div>
   </section>
@@ -258,6 +273,7 @@
 <script src="js/core.js"></script>
 <script src="js/sounds.js"></script>
 <script src="js/handwrite.js"></script>
+<script src="js/voice.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
