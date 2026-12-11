@@ -146,6 +146,8 @@
   var handNet = new window.Handwrite.DigitNet();
   var handpad = null;
   var voicepad = null;
+  var voiceWatchdog = null;
+  var voiceHeard = false;
 
   var PRAISE = ['哇塞，太棒啦！', '哇塞，答对啦！', '好厉害呀！', '真聪明呀！', '绝啦，完美！', '哇塞，答得漂亮！'];
   var PRAISE_CLIPS = ['praise_1', 'praise_2', 'praise_3', 'praise_4', 'praise_5', 'praise_6'];
@@ -469,9 +471,12 @@
       handpad.setEnabled(false);
     }
     if (voice) {
+      // 语音识别时停掉背景音乐，避免麦克风把 BGM 当成人声
+      sound.stopMusic();
       voicepad.setEnabled(!locked);
     } else {
       voicepad.setEnabled(false);
+      if (session && profile && profile.soundOn) sound.startMusic();
     }
   }
 
@@ -496,6 +501,15 @@
     els.voicepad.classList.toggle('listening', on);
   }
 
+  function armVoiceWatchdog() {
+    clearTimeout(voiceWatchdog);
+    voiceWatchdog = setTimeout(function () {
+      if (!session || locked || currentInputMode() !== 'voice' || voiceHeard) return;
+      els.voiceHint.textContent = '一直没识别到声音，浏览器语音服务可能连不上';
+      els.voiceTranscript.textContent = '试试用 Edge 或 Safari 打开，或切回按键';
+    }, 7000);
+  }
+
   function renderVoiceState(state) {
     if (state === 'listening') {
       setVoiceListening(true);
@@ -503,9 +517,14 @@
       if (!els.voicePreview.textContent || els.voicePreview.textContent === '?') {
         els.voiceTranscript.textContent = '对着麦克风说出答案';
       }
+      armVoiceWatchdog();
       return;
     }
     setVoiceListening(false);
+    if (state === 'no-speech') {
+      els.voiceHint.textContent = '没听到声音，靠近麦克风再说一次';
+      return;
+    }
     if (state === 'blocked') {
       els.voiceHint.textContent = '麦克风没打开，先用按键吧';
       els.voiceTranscript.textContent = '需要允许麦克风权限';
@@ -530,6 +549,8 @@
   }
 
   function renderVoiceTranscript(text, isFinal) {
+    voiceHeard = true;
+    clearTimeout(voiceWatchdog);
     els.voiceTranscript.textContent = '听到：' + text;
     var value = window.MathVoice.parseAnswer(text);
     if (value !== null) els.voicePreview.textContent = String(value);
@@ -690,6 +711,8 @@
     setPadEnabled(true);
     locked = false;
     handpad.clear();
+    voiceHeard = false;
+    clearTimeout(voiceWatchdog);
     els.voicePreview.textContent = '?';
     els.voiceTranscript.textContent = '对着麦克风说出答案';
     els.voiceHint.textContent = '听到答案会自动提交';
@@ -1481,6 +1504,8 @@
     els.voiceRetry.addEventListener('click', function () {
       if (!session || locked || !voicepad) return;
       sound.click();
+      voiceHeard = false;
+      clearTimeout(voiceWatchdog);
       els.voicePreview.textContent = '?';
       els.voiceHint.textContent = '我在听，说「七」或者「7」';
       els.voiceTranscript.textContent = '对着麦克风说出答案';

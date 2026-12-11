@@ -83,7 +83,8 @@
       if (value !== null) self.onAnswer(value);
     };
     rec.onerror = function (e) {
-      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed' ||
+        e.error === 'language-not-supported') {
         self.failed = true;
         self.onState('blocked');
       } else if (e.error === 'network') {
@@ -92,7 +93,9 @@
       } else if (e.error === 'audio-capture') {
         self.failed = true;
         self.onState('no-mic');
-      } else if (e.error === 'no-speech' || e.error === 'aborted') {
+      } else if (e.error === 'no-speech') {
+        self.onState('no-speech');
+      } else if (e.error === 'aborted') {
         self.onState('idle');
       } else {
         self.onState('error');
