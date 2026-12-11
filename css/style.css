@@ -438,7 +438,7 @@ body::after {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
   gap: 8px;
-  margin-top: auto;
+  margin-top: 0;
 }
 
 .key {
@@ -492,6 +492,153 @@ body::after {
 .key.hint {
   outline: 4px solid #34C77B;
   outline-offset: -4px;
+}
+
+/* ---------- 输入方式切换与手写板 ---------- */
+
+.input-switch {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: auto;
+  margin-bottom: 8px;
+}
+
+#screen-quiz:has(.challenge-info:not([hidden])) .input-switch {
+  margin-top: 8px;
+}
+
+.switch-btn {
+  border: none;
+  background: rgba(255, 255, 255, 0.75);
+  color: var(--muted);
+  font-family: inherit;
+  font-weight: 800;
+  font-size: 13px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow: 0 4px 10px rgba(90, 70, 120, 0.1);
+  transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.switch-btn.active {
+  background: var(--purple);
+  color: #fff;
+  box-shadow: 0 6px 14px rgba(124, 92, 255, 0.35);
+}
+
+.switch-btn:active {
+  transform: scale(0.94);
+}
+
+.handpad {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hand-board {
+  position: relative;
+  background: #fff;
+  border-radius: 22px;
+  box-shadow: var(--shadow), inset 0 0 0 2px #EFE6F8;
+  height: clamp(170px, 30vh, 260px);
+  overflow: hidden;
+}
+
+#handCanvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+#handCanvas.disabled {
+  cursor: default;
+}
+
+.hand-watermark {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  font-weight: 800;
+  color: #CDBFE0;
+  letter-spacing: 3px;
+  pointer-events: none;
+}
+
+.handpad.has-ink .hand-watermark {
+  display: none;
+}
+
+.hand-bar {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.hand-result {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 104px;
+  background: #fff;
+  border-radius: 16px;
+  padding: 6px 12px;
+  box-shadow: 0 6px 14px rgba(90, 70, 120, 0.1);
+}
+
+#handPreview {
+  font-size: 27px;
+  font-weight: 900;
+  line-height: 1.1;
+  color: var(--purple);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+#handHint {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.25;
+}
+
+.hand-btn {
+  border: none;
+  font-family: inherit;
+  font-weight: 800;
+  font-size: 15px;
+  border-radius: 16px;
+  padding: 12px 14px;
+  cursor: pointer;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 5px 0 #E7DDF2, 0 8px 14px rgba(90, 70, 120, 0.12);
+  transition: transform 0.1s ease, opacity 0.15s ease;
+}
+
+.hand-btn.primary {
+  margin-left: auto;
+  flex: 0 0 auto;
+  background: var(--purple);
+  color: #fff;
+  box-shadow: 0 5px 0 #5B3FE0, 0 8px 16px rgba(124, 92, 255, 0.3);
+}
+
+.hand-btn:active:not(:disabled) {
+  transform: translateY(3px);
+}
+
+.hand-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 /* ---------- 一轮结束 ---------- */

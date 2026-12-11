@@ -107,7 +107,27 @@
       <div class="feedback" id="feedback"></div>
     </div>
 
+    <div class="input-switch" id="inputSwitch" role="group" aria-label="选择答题方式">
+      <button class="switch-btn active" id="modeKeypadBtn" type="button" aria-pressed="true">⌨️ 按键</button>
+      <button class="switch-btn" id="modeHandBtn" type="button" aria-pressed="false">✍️ 手写</button>
+    </div>
+
     <div class="keypad" id="keypad"></div>
+
+    <div class="handpad" id="handpad" hidden>
+      <div class="hand-board">
+        <canvas id="handCanvas" aria-label="手写答题区"></canvas>
+        <div class="hand-watermark" aria-hidden="true">在这儿写答案</div>
+      </div>
+      <div class="hand-bar">
+        <div class="hand-result">
+          <span id="handPreview">?</span>
+          <small id="handHint">写好后点确定</small>
+        </div>
+        <button class="hand-btn" id="handClear" type="button">🧽 擦掉</button>
+        <button class="hand-btn primary" id="handSubmit" type="button" disabled>✅ 确定</button>
+      </div>
+    </div>
   </section>
 
   <!-- 一轮结束 -->
@@ -233,6 +253,7 @@
 
 <script src="js/core.js"></script>
 <script src="js/sounds.js"></script>
+<script src="js/handwrite.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

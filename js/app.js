@@ -63,6 +63,15 @@
     questionText: $('questionText'),
     feedback: $('feedback'),
     keypad: $('keypad'),
+    inputSwitch: $('inputSwitch'),
+    modeKeypadBtn: $('modeKeypadBtn'),
+    modeHandBtn: $('modeHandBtn'),
+    handpad: $('handpad'),
+    handCanvas: $('handCanvas'),
+    handPreview: $('handPreview'),
+    handHint: $('handHint'),
+    handClear: $('handClear'),
+    handSubmit: $('handSubmit'),
     // 一轮结束
     stars: $('stars'),
     roundTitle: $('roundTitle'),
@@ -124,6 +133,8 @@
   var calYear = 0;
   var calMonth = 0;
   var calSelected = '';
+  var handNet = new window.Handwrite.DigitNet();
+  var handpad = null;
 
   var PRAISE = ['哇塞，太棒啦！', '哇塞，答对啦！', '好厉害呀！', '真聪明呀！', '绝啦，完美！', '哇塞，答得漂亮！'];
   var PRAISE_CLIPS = ['praise_1', 'praise_2', 'praise_3', 'praise_4', 'praise_5', 'praise_6'];
@@ -248,6 +259,7 @@
       sound.preloadVoice();
       sound.saySequence(['welcome'], '嗨，欢迎回来！');
     }
+    ensureHandModel();
   }
 
   function loginFailed() {
@@ -358,6 +370,84 @@
       keys[i].disabled = !enabled;
       if (enabled) keys[i].classList.remove('right', 'wrong', 'hint');
     }
+  }
+
+  // ---------- 手写输入 ----------
+
+  function currentInputMode() {
+    return profile && profile.inputMode === 'hand' ? 'hand' : 'keypad';
+  }
+
+  function ensureHandModel() {
+    if (handNet.ready) return;
+    handNet.load('assets/model/digits.json').then(function () {
+      if (handNet.ready) {
+        if (handpad) handpad.resize();
+        return;
+      }
+      if (profile && profile.inputMode === 'hand') {
+        profile.inputMode = 'keypad';
+        save();
+        applyInputMode('keypad');
+        if (session && !locked) els.feedback.textContent = '手写暂时连不上，先用按键吧';
+      }
+    });
+  }
+
+  function applyInputMode(mode) {
+    var hand = mode === 'hand';
+    els.keypad.hidden = hand;
+    els.handpad.hidden = !hand;
+    els.modeKeypadBtn.classList.toggle('active', !hand);
+    els.modeHandBtn.classList.toggle('active', hand);
+    els.modeKeypadBtn.setAttribute('aria-pressed', String(!hand));
+    els.modeHandBtn.setAttribute('aria-pressed', String(hand));
+    if (hand) {
+      ensureHandModel();
+      handpad.resize();
+      handpad.setEnabled(!locked);
+    } else {
+      handpad.setEnabled(false);
+    }
+  }
+
+  function setInputMode(mode) {
+    if (!profile) return;
+    mode = mode === 'hand' ? 'hand' : 'keypad';
+    if (mode !== currentInputMode()) {
+      profile.inputMode = mode;
+      save();
+      sound.click();
+    }
+    applyInputMode(mode);
+  }
+
+  function renderHandResult(result, status) {
+    els.handpad.classList.toggle('has-ink', !!(handpad && handpad.strokes.length));
+    if (!result) {
+      els.handPreview.textContent = '?';
+      els.handSubmit.disabled = true;
+      els.handHint.textContent =
+        status === 'too-many' ? '一次只写一个答案哦'
+        : status === 'loading' ? '识别准备中…'
+        : '写好后点确定';
+      return;
+    }
+    els.handPreview.textContent = String(result.value);
+    var valid = result.value >= 0 && result.value <= 18;
+    els.handSubmit.disabled = !valid;
+    if (!valid) els.handHint.textContent = '答案在 0~18 之间';
+    else if (result.confidence >= 0.9) els.handHint.textContent = '认出来啦，点确定';
+    else els.handHint.textContent = '不太确定，写清楚点更准';
+  }
+
+  function submitHandAnswer() {
+    if (!session || locked || !handpad || !handpad.result) return;
+    var value = handpad.result.value;
+    if (value < 0 || value > 18) return;
+    sound.click();
+    handpad.setEnabled(false);
+    handleAnswer(value, null);
   }
 
   function setQuizChrome(mode) {
@@ -476,6 +566,8 @@
     updateDots();
     setPadEnabled(true);
     locked = false;
+    handpad.clear();
+    applyInputMode(currentInputMode());
     questionShownAt = performance.now();
     startTicker();
   }
@@ -514,6 +606,7 @@
     var responseMs = Math.max(0, performance.now() - questionShownAt);
 
     locked = true;
+    handpad.setEnabled(false);
     session.totalMs += responseMs;
     session.answered += 1;
     updateTimer();
@@ -534,7 +627,7 @@
         profile.xp += core.XP_PER_CORRECT;
         session.xpEarned += core.XP_PER_CORRECT;
       }
-      btn.classList.add('right');
+      if (btn) btn.classList.add('right');
       els.questionCard.classList.add('correct');
       var pi = Math.floor(Math.random() * PRAISE.length);
       var praise = PRAISE[pi];
@@ -554,7 +647,7 @@
     } else {
       day.wrong += 1;
       core.addWrong(profile.wrongBook, q);
-      btn.classList.add('wrong');
+      if (btn) btn.classList.add('wrong');
       var hint = findKey(q.answer);
       if (hint) hint.classList.add('hint');
       els.questionCard.classList.add('wrong');
@@ -634,6 +727,7 @@
     session = null;
     locked = false;
     setPadEnabled(false);
+    handpad.setEnabled(false);
 
     var day = dayStats();
     day.rounds += 1;
@@ -725,6 +819,7 @@
     clearTimeout(advanceTimer);
     advanceTimer = null;
     setPadEnabled(false);
+    handpad.setEnabled(false);
 
     var day = dayStats();
     day.challengePlays += 1;
@@ -1125,6 +1220,7 @@
     stopTicker();
     session = null;
     locked = false;
+    handpad.setEnabled(false);
     renderHome();
     showScreen('home');
   }
@@ -1134,6 +1230,12 @@
   function init() {
     buildAvatarPicker();
     buildKeypad();
+    handpad = new window.Handwrite.Handpad(els.handCanvas, {
+      net: handNet,
+      onChange: renderHandResult
+    });
+    window.__mathfunHand = handpad;
+    window.__mathfunHandNet = handNet;
     renderLocalAccounts();
 
     window.__mathfunSound = sound;
@@ -1217,6 +1319,23 @@
 
     els.quitBtn.addEventListener('click', quitSession);
 
+    els.modeKeypadBtn.addEventListener('click', function () {
+      setInputMode('keypad');
+    });
+
+    els.modeHandBtn.addEventListener('click', function () {
+      setInputMode('hand');
+    });
+
+    els.handClear.addEventListener('click', function () {
+      if (!session || locked) return;
+      sound.click();
+      handpad.clear();
+      handpad.setEnabled(true);
+    });
+
+    els.handSubmit.addEventListener('click', submitHandAnswer);
+
     els.againBtn.addEventListener('click', function () {
       var mode = els.againBtn.dataset.mode || 'main';
       sound.click();
@@ -1288,6 +1407,7 @@
       profile = root.users[root.currentUser];
       sound.enabled = profile.soundOn;
       if (profile.soundOn) sound.preloadVoice();
+      ensureHandModel();
       renderHome();
       showScreen('home');
     } else {
