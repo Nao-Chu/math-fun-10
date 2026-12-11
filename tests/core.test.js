@@ -29,29 +29,33 @@ test('出题：每轮 10 道、不重复、范围合法', function () {
     const keys = new Set(questions.map(core.questionKey));
     assert.strictEqual(keys.size, 10);
     questions.forEach(function (q) {
-      assert.ok(q.a >= 0 && q.a <= 10, 'a 越界');
-      assert.ok(q.b >= 0 && q.b <= 10, 'b 越界');
-      assert.ok(q.answer >= 0 && q.answer <= 10, '答案应为 0-10');
+      assert.ok(q.a >= 0 && q.a <= 9, 'a 越界');
+      assert.ok(q.b >= 0 && q.b <= 9, 'b 越界');
+      assert.ok(q.answer >= 0 && q.answer <= 18, '答案应为 0-18');
       if (q.op === '+') {
         assert.strictEqual(q.a + q.b, q.answer);
-        assert.ok(q.a + q.b <= 10);
+        assert.ok(q.a + q.b <= 18);
       } else {
         assert.strictEqual(q.op, '-');
         assert.strictEqual(q.a - q.b, q.answer);
-        assert.ok(q.answer >= 0);
+        assert.ok(q.answer >= 0, '减法不应出现负数');
       }
     });
   }
 });
 
-test('加减法生成器覆盖 0-10 的答案', function () {
-  const answers = new Set();
+test('加减法生成器覆盖各自答案范围', function () {
+  const addAnswers = new Set();
+  const subAnswers = new Set();
   for (let i = 0; i < 4000; i += 1) {
-    answers.add(core.makeAddition().answer);
-    answers.add(core.makeSubtraction().answer);
+    addAnswers.add(core.makeAddition().answer);
+    subAnswers.add(core.makeSubtraction().answer);
   }
-  for (let n = 0; n <= 10; n += 1) {
-    assert.ok(answers.has(n), '缺少答案 ' + n);
+  for (let n = 0; n <= 18; n += 1) {
+    assert.ok(addAnswers.has(n), '加法缺少答案 ' + n);
+  }
+  for (let n = 0; n <= 9; n += 1) {
+    assert.ok(subAnswers.has(n), '减法缺少答案 ' + n);
   }
 });
 

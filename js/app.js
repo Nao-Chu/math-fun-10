@@ -125,13 +125,11 @@
   var calMonth = 0;
   var calSelected = '';
 
-  var PRAISE = ['太棒了！', '答对啦！', '真厉害！', '好聪明！', '完美！', '答得漂亮！'];
-  var WRONG_VOICE = ['哎呀，再想想哦，答案是', '差一点点，正确答案是', '没关系，我们再来，答案是'];
+  var PRAISE = ['太棒啦！', '答对啦！', '真厉害呀！', '好聪明呀！', '完美！', '答得漂亮！'];
+  var PRAISE_CLIPS = ['praise_1', 'praise_2', 'praise_3', 'praise_4', 'praise_5', 'praise_6'];
+  var WRONG_VOICE = ['哎呀～再想想哦，答案是', '差一点点哦，正确答案是', '没关系呀，我们再来，答案是'];
+  var WRONG_CLIPS = ['wrong_1', 'wrong_2', 'wrong_3'];
   var CONFETTI_COLORS = ['#FF7A59', '#FFC93C', '#2EC4B6', '#7C5CFF', '#FF5C8A', '#4EA8FF'];
-
-  function pick(list) {
-    return list[Math.floor(Math.random() * list.length)];
-  }
 
   function pad2(n) {
     return n < 10 ? '0' + n : String(n);
@@ -247,7 +245,8 @@
     sound.click();
     if (profile.soundOn) {
       sound.startMusic();
-      sound.speak('欢迎你，' + root.currentUser + '！');
+      sound.preloadVoice();
+      sound.saySequence(['welcome'], '嗨，欢迎回来！');
     }
   }
 
@@ -324,15 +323,18 @@
 
   function buildKeypad() {
     var frag = document.createDocumentFragment();
-    for (var n = 0; n <= 10; n++) {
+    var order = [];
+    for (var n = 1; n <= 18; n++) order.push(n);
+    order.push(0);
+    order.forEach(function (value) {
       var btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'key';
-      btn.textContent = String(n);
-      btn.dataset.value = String(n);
-      btn.addEventListener('click', createAnswerHandler(n, btn));
+      btn.className = 'key' + (value === 0 ? ' key-zero' : '');
+      btn.textContent = String(value);
+      btn.dataset.value = String(value);
+      btn.addEventListener('click', createAnswerHandler(value, btn));
       frag.appendChild(btn);
-    }
+    });
     els.keypad.appendChild(frag);
   }
 
@@ -534,10 +536,11 @@
       }
       btn.classList.add('right');
       els.questionCard.classList.add('correct');
-      var praise = pick(PRAISE);
+      var pi = Math.floor(Math.random() * PRAISE.length);
+      var praise = PRAISE[pi];
       els.feedback.textContent = praise + ' ⭐';
       sound.correct();
-      sound.speak(praise);
+      sound.saySequence([PRAISE_CLIPS[pi]], praise);
       confettiBurst(session.mode === 'challenge' ? 5 : 8);
       updateDots();
       save();
@@ -557,7 +560,12 @@
       els.questionCard.classList.add('wrong');
       els.feedback.textContent = '再想想～ 正确答案是 ' + q.answer;
       sound.wrong();
-      sound.speak(pick(WRONG_VOICE) + ' ' + q.answer + '。');
+      var wi = Math.floor(Math.random() * WRONG_VOICE.length);
+      sound.saySequence(
+        [WRONG_CLIPS[wi], 'num_' + q.answer],
+        WRONG_VOICE[wi] + ' ' + q.answer + '。',
+        130
+      );
       updateDots();
       save();
       setPadEnabled(false);
@@ -614,7 +622,7 @@
       sound.taskWin();
     }, 450);
     setTimeout(function () {
-      sound.speak('今日任务完成，你太棒啦！');
+      sound.saySequence(['taskwin'], '哇塞～今日任务完成，你太棒啦！');
     }, 1000);
   }
 
@@ -698,7 +706,7 @@
     if (correct === total) {
       sound.roundWin();
       setTimeout(function () {
-        sound.speak('全部答对，太厉害啦！');
+        sound.saySequence(['roundwin'], '哇！全部答对，你太厉害啦！');
       }, 500);
     } else {
       sound.click();
@@ -774,7 +782,11 @@
       sound.roundWin();
     }
     setTimeout(function () {
-      sound.speak('挑战完成，答对 ' + finished.correct + ' 题！');
+      sound.saySequence(
+        ['challenge_intro', 'num_' + finished.correct, 'tail_question'],
+        '挑战结束啦，你答对了 ' + finished.correct + ' 题！',
+        120
+      );
     }, 500);
     if (goalJustDone) showCelebration();
   }
@@ -1168,6 +1180,7 @@
       renderHome();
       if (profile.soundOn) {
         sound.startMusic();
+        sound.preloadVoice();
         sound.click();
       } else {
         sound.stopMusic();
@@ -1274,6 +1287,7 @@
     if (root.currentUser && root.users[root.currentUser]) {
       profile = root.users[root.currentUser];
       sound.enabled = profile.soundOn;
+      if (profile.soundOn) sound.preloadVoice();
       renderHome();
       showScreen('home');
     } else {
