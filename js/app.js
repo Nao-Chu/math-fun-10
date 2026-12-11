@@ -556,7 +556,10 @@
     if (state === 'loading') {
       setVoiceListening(false);
       els.voicepad.classList.add('loading');
-      els.voiceHint.textContent = '正在准备离线语音，第一次约 44MB';
+      var pct = info && typeof info.progress === 'number' ? Math.round(info.progress * 100) : 0;
+      els.voiceHint.textContent = pct > 0
+        ? '正在下载语音包 ' + pct + '%'
+        : '正在准备离线语音，第一次约 44MB';
       els.voiceTranscript.textContent = offlineModelDownloaded()
         ? '请稍等，正在加载语音包'
         : '请稍等，正在下载语音包';

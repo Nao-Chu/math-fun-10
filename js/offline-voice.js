@@ -2,7 +2,16 @@
 (function (global) {
   'use strict';
 
-  var MODEL_URL = 'assets/model/voice/vosk-model-small-cn.tar.gz';
+  var MODEL_PARTS = ['part-00', 'part-01', 'part-02'];
+  var MODEL_BYTES = 43899825;
+  var MODEL_CACHE = 'mathfun-voice-v1';
+  var MODEL_CACHE_KEY = 'assets/model/voice/vosk-model-small-cn.tar.gz';
+  // 44MB 超过 jsDelivr 单文件 20MB 上限，拆成 3 块并行下载；GitHub Pages 太慢，仅作最后兜底
+  var PART_SOURCES = [
+    'https://testingcf.jsdelivr.net/gh/Nao-Chu/math-fun-10@voice-model-1/assets/model/voice/parts/',
+    'https://gcore.jsdelivr.net/gh/Nao-Chu/math-fun-10@voice-model-1/assets/model/voice/parts/',
+    'assets/model/voice/parts/'
+  ];
   var VOSK_URL = 'js/vosk.js';
   var SAMPLE_RATE = 16000;
   var DIGITS = [
@@ -41,11 +50,106 @@
     return enginePromise;
   }
 
-  function loadModel() {
+  function fetchPart(url, onBytes) {
+    return new Promise(function (resolve, reject) {
+      var ctrl = global.AbortController ? new global.AbortController() : null;
+      var idle = null;
+      function bump() {
+        if (!ctrl) return;
+        clearTimeout(idle);
+        idle = setTimeout(function () { ctrl.abort(); }, 20000);
+      }
+      function finish(fn, value) {
+        clearTimeout(idle);
+        fn(value);
+      }
+      bump();
+      global.fetch(url, ctrl ? { signal: ctrl.signal } : undefined).then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        if (!res.body || !res.body.getReader) return res.arrayBuffer();
+        var reader = res.body.getReader();
+        var chunks = [];
+        var total = 0;
+        function pump() {
+          return reader.read().then(function (r) {
+            if (r.done) {
+              var out = new Uint8Array(total);
+              var off = 0;
+              chunks.forEach(function (c) { out.set(c, off); off += c.length; });
+              return out.buffer;
+            }
+            bump();
+            chunks.push(r.value);
+            total += r.value.length;
+            if (onBytes) onBytes(r.value.length);
+            return pump();
+          });
+        }
+        return pump();
+      }).then(function (buf) {
+        finish(resolve, buf);
+      }).catch(function (err) {
+        finish(reject, err);
+      });
+    });
+  }
+
+  function downloadParts(base, onProgress) {
+    var loaded = 0;
+    var parts = [];
+    return Promise.all(MODEL_PARTS.map(function (name, idx) {
+      var url = new URL(base + name, global.location.href).href;
+      return fetchPart(url, function (n) {
+        loaded += n;
+        if (onProgress) onProgress(loaded);
+      }).then(function (buf) {
+        parts[idx] = buf;
+      });
+    })).then(function () {
+      return new global.Blob(parts, { type: 'application/gzip' });
+    });
+  }
+
+  function downloadFromSources(onProgress) {
+    var i = 0;
+    function next() {
+      if (i >= PART_SOURCES.length) return Promise.reject(new Error('语音包下载失败'));
+      return downloadParts(PART_SOURCES[i++], onProgress).catch(next);
+    }
+    return next();
+  }
+
+  function getModelBlob(onProgress) {
+    var key = new URL(MODEL_CACHE_KEY, global.location.href).href;
+    var cached = global.caches
+      ? global.caches.open(MODEL_CACHE).then(function (c) { return c.match(key); }).catch(function () { return null; })
+      : Promise.resolve(null);
+    return cached.then(function (hit) {
+      if (hit) return hit.blob();
+      return downloadFromSources(onProgress).then(function (blob) {
+        if (global.caches) {
+          global.caches.open(MODEL_CACHE).then(function (c) {
+            return c.put(key, new Response(blob, { headers: { 'Content-Type': 'application/gzip' } }));
+          }).catch(function () {});
+        }
+        return blob;
+      });
+    });
+  }
+
+  function loadModel(onProgress) {
     if (modelPromise) return modelPromise;
     modelPromise = loadEngine().then(function (Vosk) {
-      var url = new URL(MODEL_URL, global.location.href).href;
-      return Vosk.createModel(url, -1);
+      return getModelBlob(onProgress).then(function (blob) {
+        var url = URL.createObjectURL(blob);
+        return Vosk.createModel(url, -1).then(function (model) {
+          URL.revokeObjectURL(url);
+          return model;
+        }, function (err) {
+          URL.revokeObjectURL(url);
+          throw err;
+        });
+      });
     });
     modelPromise.catch(function () {
       modelPromise = null;
@@ -112,7 +216,9 @@
     var self = this;
     this.starting = true;
     this.onState('loading');
-    loadModel().then(function (model) {
+    loadModel(function (loaded) {
+      self.onState('loading', { progress: Math.min(0.95, loaded / MODEL_BYTES) });
+    }).then(function (model) {
       self.model = model;
       if (global.localStorage) {
         try { global.localStorage.setItem('mathfun10.voice.modelReady', '1'); } catch (e) {}
@@ -238,7 +344,10 @@
     VoicePad: VoicePad,
     supported: supported,
     GRAMMAR: GRAMMAR,
-    MODEL_URL: MODEL_URL
+    MODEL_PARTS: MODEL_PARTS,
+    MODEL_BYTES: MODEL_BYTES,
+    MODEL_CACHE_KEY: MODEL_CACHE_KEY,
+    PART_SOURCES: PART_SOURCES
   };
 
   if (typeof module !== 'undefined' && module.exports) {

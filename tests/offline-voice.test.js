@@ -33,8 +33,14 @@ test('离线语音：语法里的数字都能解析', function () {
   assert.strictEqual(parseAnswer('二十'), null);
 });
 
-test('离线语音：模型路径在 assets 下', function () {
-  assert.ok(/^assets\/model\/voice\/.+\.tar\.gz$/.test(offline.MODEL_URL));
+test('离线语音：模型分块配置完整', function () {
+  assert.strictEqual(offline.MODEL_PARTS.length, 3);
+  assert.strictEqual(offline.MODEL_BYTES, 43899825);
+  offline.MODEL_PARTS.forEach(function (part) {
+    assert.ok(/^part-\d\d$/.test(part));
+  });
+  assert.ok(offline.PART_SOURCES[0].indexOf('jsdelivr.net') !== -1);
+  assert.strictEqual(offline.PART_SOURCES[offline.PART_SOURCES.length - 1], 'assets/model/voice/parts/');
 });
 
 console.log('\n全部 ' + passed + ' 项离线语音测试通过 ✅');

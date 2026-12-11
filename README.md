@@ -84,7 +84,7 @@ math-fun-10/
 ├── js/app.js           # 页面交互、计时、挑战、日历、排行榜、动画
 ├── assets/voice/       # 神经童声 MP3（鼓励语、数字、通关语音）
 ├── assets/model/       # 手写数字识别模型（int8 量化权重）
-├── assets/model/voice/ # 离线语音中文小模型（Vosk，约 44MB）
+├── assets/model/voice/ # 离线语音中文小模型分块（Vosk，约 44MB）
 ├── tests/core.test.js  # 逻辑单元测试
 ├── tests/voice.test.js # 语音答案解析测试
 ├── tests/offline-voice.test.js # 离线语音配置测试
