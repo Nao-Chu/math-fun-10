@@ -125,7 +125,7 @@
   var calMonth = 0;
   var calSelected = '';
 
-  var PRAISE = ['太棒啦！', '答对啦！', '真厉害呀！', '好聪明呀！', '完美！', '答得漂亮！'];
+  var PRAISE = ['哇！太棒啦！', '哇塞！答对啦！', '好厉害呀！', '真聪明呀！', '绝啦！完美！', '哇！答得漂亮！'];
   var PRAISE_CLIPS = ['praise_1', 'praise_2', 'praise_3', 'praise_4', 'praise_5', 'praise_6'];
   var WRONG_VOICE = ['再想想呀，答案是', '差一点点，答案是', '没关系呀，答案是'];
   var WRONG_CLIPS = ['wrong_1', 'wrong_2', 'wrong_3'];
