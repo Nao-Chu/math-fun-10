@@ -12,7 +12,11 @@
     'https://gcore.jsdelivr.net/gh/Nao-Chu/math-fun-10@5d0411028984af1425c29c6623b2707ef71db567/assets/model/voice/parts/',
     'assets/model/voice/parts/'
   ];
-  var VOSK_URL = 'js/vosk.js';
+  var VOSK_SOURCES = [
+    'https://testingcf.jsdelivr.net/gh/Nao-Chu/math-fun-10@5d0411028984af1425c29c6623b2707ef71db567/js/vosk.js',
+    'https://gcore.jsdelivr.net/gh/Nao-Chu/math-fun-10@5d0411028984af1425c29c6623b2707ef71db567/js/vosk.js',
+    'js/vosk.js'
+  ];
   var SAMPLE_RATE = 16000;
   var DIGITS = [
     '零', '〇', '一', '二', '两', '三', '四', '五', '六', '七', '八', '九',
@@ -35,17 +39,23 @@
     if (global.Vosk) return Promise.resolve(global.Vosk);
     if (enginePromise) return enginePromise;
     enginePromise = new Promise(function (resolve, reject) {
-      var script = global.document.createElement('script');
-      script.src = VOSK_URL;
-      script.onload = function () {
-        if (global.Vosk) resolve(global.Vosk);
-        else reject(new Error('语音引擎没有加载成功'));
-      };
-      script.onerror = function () {
-        enginePromise = null;
-        reject(new Error('语音引擎下载失败'));
-      };
-      global.document.head.appendChild(script);
+      var i = 0;
+      function next() {
+        if (i >= VOSK_SOURCES.length) {
+          enginePromise = null;
+          reject(new Error('语音引擎下载失败'));
+          return;
+        }
+        var script = global.document.createElement('script');
+        script.src = VOSK_SOURCES[i++];
+        script.onload = function () {
+          if (global.Vosk) resolve(global.Vosk);
+          else next();
+        };
+        script.onerror = next;
+        global.document.head.appendChild(script);
+      }
+      next();
     });
     return enginePromise;
   }
@@ -94,29 +104,34 @@
     });
   }
 
-  function downloadParts(base, onProgress) {
-    var loaded = 0;
-    var parts = [];
+  function downloadParts(onProgress) {
+    var loaded = [];
+    var i;
+    for (i = 0; i < MODEL_PARTS.length; i++) loaded.push(0);
+    function report() {
+      if (!onProgress) return;
+      var total = 0;
+      for (var j = 0; j < loaded.length; j++) total += loaded[j];
+      onProgress(total);
+    }
+    report();
     return Promise.all(MODEL_PARTS.map(function (name, idx) {
-      var url = new URL(base + name, global.location.href).href;
-      return fetchPart(url, function (n) {
-        loaded += n;
-        if (onProgress) onProgress(loaded);
-      }).then(function (buf) {
-        parts[idx] = buf;
-      });
-    })).then(function () {
+      function trySource(si) {
+        if (si >= PART_SOURCES.length) return Promise.reject(new Error('语音包下载失败'));
+        loaded[idx] = 0;
+        report();
+        var url = new URL(PART_SOURCES[si] + name, global.location.href).href;
+        return fetchPart(url, function (n) {
+          loaded[idx] += n;
+          report();
+        }).catch(function () {
+          return trySource(si + 1);
+        });
+      }
+      return trySource(0);
+    })).then(function (parts) {
       return new global.Blob(parts, { type: 'application/gzip' });
     });
-  }
-
-  function downloadFromSources(onProgress) {
-    var i = 0;
-    function next() {
-      if (i >= PART_SOURCES.length) return Promise.reject(new Error('语音包下载失败'));
-      return downloadParts(PART_SOURCES[i++], onProgress).catch(next);
-    }
-    return next();
   }
 
   function getModelBlob(onProgress) {
@@ -126,7 +141,7 @@
       : Promise.resolve(null);
     return cached.then(function (hit) {
       if (hit) return hit.blob();
-      return downloadFromSources(onProgress).then(function (blob) {
+      return downloadParts(onProgress).then(function (blob) {
         if (global.caches) {
           global.caches.open(MODEL_CACHE).then(function (c) {
             return c.put(key, new Response(blob, { headers: { 'Content-Type': 'application/gzip' } }));

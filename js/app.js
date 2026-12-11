@@ -82,6 +82,8 @@
     voicePreview: $('voicePreview'),
     voiceHint: $('voiceHint'),
     voiceRetry: $('voiceRetry'),
+    voiceProgress: $('voiceProgress'),
+    voiceProgressFill: $('voiceProgressFill'),
     // 一轮结束
     stars: $('stars'),
     roundTitle: $('roundTitle'),
@@ -538,6 +540,8 @@
     if (offlineVoice) offlineVoice.setEnabled(false);
     setVoiceListening(false);
     els.voicepad.classList.remove('offline', 'loading');
+    els.voiceProgress.hidden = true;
+    els.voiceProgressFill.style.width = '0%';
   }
 
   function fallbackToKeypad(hint, note, message) {
@@ -556,16 +560,23 @@
     if (state === 'loading') {
       setVoiceListening(false);
       els.voicepad.classList.add('loading');
-      var pct = info && typeof info.progress === 'number' ? Math.round(info.progress * 100) : 0;
-      els.voiceHint.textContent = pct > 0
+      var hasProgress = info && typeof info.progress === 'number';
+      var pct = hasProgress ? Math.round(Math.min(1, info.progress) * 100) : 0;
+      els.voiceProgress.hidden = false;
+      els.voiceProgressFill.style.width = pct + '%';
+      els.voiceProgress.setAttribute('aria-valuenow', String(pct));
+      els.voiceHint.textContent = hasProgress
         ? '正在下载语音包 ' + pct + '%'
-        : '正在准备离线语音，第一次约 44MB';
+        : offlineModelDownloaded()
+          ? '正在加载语音包'
+          : '正在准备离线语音，第一次约 44MB';
       els.voiceTranscript.textContent = offlineModelDownloaded()
         ? '请稍等，正在加载语音包'
         : '请稍等，正在下载语音包';
       return;
     }
     els.voicepad.classList.remove('loading');
+    els.voiceProgress.hidden = true;
     if (state === 'listening') {
       setVoiceListening(true);
       els.voiceHint.textContent = '离线听写中，直接说出答案';
@@ -749,6 +760,8 @@
     els.voiceTranscript.textContent = '对着麦克风说出答案';
     els.voiceHint.textContent = '听到答案会自动提交';
     els.voicepad.classList.remove('loading');
+    els.voiceProgress.hidden = true;
+    els.voiceProgressFill.style.width = '0%';
     // 语音模式开听前停掉上一题的语音，避免麦克风把自己的播报当成答案
     if (currentInputMode() === 'voice') sound.cancelSpeech();
     applyInputMode(currentInputMode());

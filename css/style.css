@@ -704,6 +704,22 @@ body::after {
   min-height: 22px;
 }
 
+.voice-progress {
+  width: 80%;
+  height: 10px;
+  background: #EFE6F8;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.voice-progress-fill {
+  width: 0;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #7FB8FF, #4C7DFF);
+  transition: width 0.25s ease;
+}
+
 #voicePreview {
   font-size: 27px;
   font-weight: 900;
