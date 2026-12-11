@@ -3,7 +3,7 @@
   'use strict';
 
   var VOICE_DIR = 'assets/voice/';
-  var VOICE_VERSION = '20261211-1';
+  var VOICE_VERSION = '20261211-2';
   var VOICE_CLIPS = [
     'praise_1', 'praise_2', 'praise_3', 'praise_4', 'praise_5', 'praise_6',
     'wrong_1', 'wrong_2', 'wrong_3',
