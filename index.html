@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#FFF3DC">
+  <meta name="description" content="10以内加减法口算训练：用户名登录、每天100道、趣味闯关、错题复习、计时挑战、训练日历与等级排行榜。">
+  <title>口算小勇士 · 10以内加减</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🦊</text></svg>">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app">
+
+  <!-- 登录 -->
+  <section id="screen-login" class="screen active" aria-label="用户名登录">
+    <div class="login-main">
+      <div class="mascot" aria-hidden="true">🦊</div>
+      <h1 class="title">口算小勇士</h1>
+      <p class="subtitle">用户名登录 · 不用密码 · 不用注册</p>
+
+      <div class="card login-card">
+        <label class="field-label" for="usernameInput">你的名字</label>
+        <input id="usernameInput" class="text-input" type="text" maxlength="12" placeholder="比如：小明" autocomplete="off" spellcheck="false">
+        <p class="field-error" id="loginError" hidden>请输入名字哦</p>
+
+        <div class="field-label">选一个头像</div>
+        <div class="avatar-picker" id="avatarPicker"></div>
+
+        <p class="login-hint">第一次输入名字会自动创建账号。训练记录、错题本和等级都保存在这台设备的浏览器里。</p>
+        <button class="btn btn-primary" id="loginBtn" type="button">进入训练 🚀</button>
+      </div>
+
+      <div class="local-accounts" id="localAccounts"></div>
+    </div>
+  </section>
+
+  <!-- 首页 -->
+  <section id="screen-home" class="screen" aria-label="首页">
+    <header class="topbar">
+      <button class="profile-chip" id="profileChip" type="button" aria-label="查看等级和排行榜">
+        <span class="profile-avatar" id="homeAvatar">🦊</span>
+        <span class="profile-meta">
+          <b id="homeName">小勇士</b>
+          <small id="homeLevel">Lv.1 口算小芽</small>
+        </span>
+      </button>
+      <button class="icon-btn" id="soundToggle" type="button" aria-label="声音开关">🔊</button>
+    </header>
+
+    <div class="home-main">
+      <div class="mascot" aria-hidden="true">🦊</div>
+      <h1 class="title">口算小勇士</h1>
+      <p class="subtitle">10 以内加减法 · 每天闯关 100 道</p>
+
+      <div class="card progress-card">
+        <div class="progress-head">
+          <span>今日进度</span>
+          <span id="todayFraction">0 / 100 道</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill" id="goalFill"></div></div>
+        <div class="today-meta" id="todayMeta">今天练了 0 次 · 0 道 · 用时 0:00</div>
+        <div class="goal-done" id="goalDone" hidden>🎉 今日任务完成，太厉害啦！</div>
+        <div class="record-line" id="recordLine" hidden></div>
+      </div>
+
+      <div class="actions">
+        <button class="btn btn-primary" id="startBtn" type="button">
+          <span class="btn-emoji">🚀</span>
+          <span>开始训练<small>10 道题 · 练到又快又准</small></span>
+        </button>
+        <button class="btn btn-challenge" id="challengeBtn" type="button">
+          <span class="btn-emoji">⚡</span>
+          <span>挑战模式<small id="challengeBest">60 秒 · 看看你有多快</small></span>
+        </button>
+        <button class="btn btn-secondary" id="reviewBtn" type="button">
+          <span class="btn-emoji">📕</span>
+          <span>错题训练<small id="reviewCount">还没有错题</small></span>
+        </button>
+        <div class="mini-actions">
+          <button class="mini-btn" id="calendarBtn" type="button">📅 日历</button>
+          <button class="mini-btn" id="leaderBtn" type="button">🏆 排行榜</button>
+          <button class="mini-btn" id="statsBtn" type="button">📊 记录</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 答题 -->
+  <section id="screen-quiz" class="screen" aria-label="答题">
+    <header class="quiz-head">
+      <button class="icon-btn" id="quitBtn" type="button" aria-label="退出">✕</button>
+      <div class="quiz-progress" id="quizProgress">第 1 / 10 题</div>
+      <div class="quiz-timer" id="quizTimer">⏱ 0:00</div>
+    </header>
+
+    <div class="dots" id="dots"></div>
+
+    <div class="challenge-info" id="challengeInfo" hidden>
+      <span>⭐ 得分 <b id="challengeScore">0</b></span>
+      <span id="challengeAnswered">已答 0 / 20</span>
+    </div>
+
+    <div class="question-card" id="questionCard">
+      <div class="question-mode" id="questionMode">🚀 闯关训练</div>
+      <div class="question" id="questionText"></div>
+      <div class="feedback" id="feedback"></div>
+    </div>
+
+    <div class="keypad" id="keypad"></div>
+  </section>
+
+  <!-- 一轮结束 -->
+  <section id="screen-round-end" class="screen" aria-label="本轮结束">
+    <div class="round-end-inner">
+      <div class="stars" id="stars"></div>
+      <h2 class="round-title" id="roundTitle">太棒了！</h2>
+      <p class="round-summary" id="roundSummary"></p>
+      <div class="speed-badge" id="speedBadge"></div>
+      <div class="levelup-line" id="levelUpLine" hidden></div>
+      <div class="actions">
+        <button class="btn btn-primary" id="againBtn" type="button">🔁 再来一轮</button>
+        <button class="btn btn-ghost" id="homeBtn" type="button">🏠 回到首页</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 挑战结束 -->
+  <section id="screen-challenge-end" class="screen" aria-label="挑战结束">
+    <div class="round-end-inner">
+      <div class="celebrate-emoji" aria-hidden="true">🏁</div>
+      <h2 class="round-title" id="challengeTitle">挑战完成！</h2>
+      <div class="challenge-score-big" id="challengeScoreBig">0 题</div>
+      <p class="round-summary" id="challengeSummary"></p>
+      <div class="speed-badge" id="challengeRecord"></div>
+
+      <div class="card level-mini">
+        <div class="lm-head">
+          <span id="challengeLevelName">Lv.1 口算小芽</span>
+          <span class="challenge-xp-text" id="challengeXpText">+0 XP</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill" id="challengeLevelFill"></div></div>
+        <div class="lm-next" id="challengeLevelNext"></div>
+      </div>
+      <div class="levelup-line" id="challengeLevelUp" hidden></div>
+
+      <div class="actions">
+        <button class="btn btn-challenge" id="challengeAgainBtn" type="button">⚡ 再挑战一次</button>
+        <button class="btn btn-ghost" id="challengeHomeBtn" type="button">🏠 回到首页</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 我的记录 -->
+  <section id="screen-stats" class="screen" aria-label="我的记录">
+    <header class="quiz-head">
+      <button class="icon-btn" id="statsBackBtn" type="button" aria-label="返回首页">←</button>
+      <div class="quiz-progress">我的记录</div>
+      <div class="badge">📊</div>
+    </header>
+
+    <div class="best-card" id="bestCard" hidden></div>
+
+    <h2 class="section-title">最近 7 天</h2>
+    <div id="statsList" class="stats-list"></div>
+
+    <h2 class="section-title">错题本 <span id="wrongBookCount"></span></h2>
+    <div id="wrongList" class="wrong-list"></div>
+  </section>
+
+  <!-- 训练日历 -->
+  <section id="screen-calendar" class="screen" aria-label="训练日历">
+    <header class="quiz-head">
+      <button class="icon-btn" id="calendarBackBtn" type="button" aria-label="返回首页">←</button>
+      <div class="quiz-progress">训练日历</div>
+      <div class="badge">📅</div>
+    </header>
+
+    <div class="card calendar-card">
+      <div class="calendar-nav">
+        <button class="icon-btn" id="calPrev" type="button" aria-label="上个月">‹</button>
+        <div id="calTitle">2026 年 12 月</div>
+        <button class="icon-btn" id="calNext" type="button" aria-label="下个月">›</button>
+      </div>
+      <div class="calendar-weekdays">
+        <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+      </div>
+      <div class="calendar-grid" id="calendarGrid"></div>
+      <div class="calendar-detail" id="calendarDetail"></div>
+    </div>
+  </section>
+
+  <!-- 排行榜 -->
+  <section id="screen-leader" class="screen" aria-label="排行榜">
+    <header class="quiz-head">
+      <button class="icon-btn" id="leaderBackBtn" type="button" aria-label="返回首页">←</button>
+      <div class="quiz-progress">排行榜</div>
+      <div class="badge">🏆</div>
+    </header>
+
+    <div class="card level-card">
+      <div class="level-head">
+        <span class="level-avatar" id="levelAvatar">🦊</span>
+        <div>
+          <div class="level-name" id="levelName">小勇士</div>
+          <div class="level-title" id="levelTitle">Lv.1 口算小芽</div>
+        </div>
+        <div class="level-xp" id="levelXp">0 XP</div>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="levelFill"></div></div>
+      <div class="level-next" id="levelNext"></div>
+      <div class="level-challenge" id="levelChallenge"></div>
+      <button class="btn btn-ghost" id="switchUserBtn" type="button">🔄 切换用户</button>
+    </div>
+
+    <h2 class="section-title">本机排行榜</h2>
+    <div class="best-line" id="bestLine"></div>
+    <div id="leaderList" class="leader-list"></div>
+  </section>
+
+</div>
+
+<div id="confetti" aria-hidden="true"></div>
+
+<div id="celebrate" class="celebrate" hidden>
+  <div class="celebrate-inner">
+    <div class="celebrate-emoji">🏆</div>
+    <h2>今日任务完成！</h2>
+    <p id="celebrateText"></p>
+    <button class="btn btn-primary" id="celebrateBtn" type="button">太棒啦！</button>
+  </div>
+</div>
+
+<script src="js/core.js"></script>
+<script src="js/sounds.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
