@@ -8,8 +8,8 @@
   var MODEL_CACHE_KEY = 'assets/model/voice/vosk-model-small-cn.tar.gz';
   // 44MB 超过 jsDelivr 单文件 20MB 上限，拆成 3 块并行下载；GitHub Pages 太慢，仅作最后兜底
   var PART_SOURCES = [
-    'https://testingcf.jsdelivr.net/gh/Nao-Chu/math-fun-10@voice-model-1/assets/model/voice/parts/',
-    'https://gcore.jsdelivr.net/gh/Nao-Chu/math-fun-10@voice-model-1/assets/model/voice/parts/',
+    'https://testingcf.jsdelivr.net/gh/Nao-Chu/math-fun-10@5d0411028984af1425c29c6623b2707ef71db567/assets/model/voice/parts/',
+    'https://gcore.jsdelivr.net/gh/Nao-Chu/math-fun-10@5d0411028984af1425c29c6623b2707ef71db567/assets/model/voice/parts/',
     'assets/model/voice/parts/'
   ];
   var VOSK_URL = 'js/vosk.js';
