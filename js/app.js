@@ -82,7 +82,6 @@
     voicePreview: $('voicePreview'),
     voiceHint: $('voiceHint'),
     voiceRetry: $('voiceRetry'),
-    voiceOfflineBtn: $('voiceOfflineBtn'),
     // 一轮结束
     stars: $('stars'),
     roundTitle: $('roundTitle'),
@@ -146,12 +145,7 @@
   var calSelected = '';
   var handNet = new window.Handwrite.DigitNet();
   var handpad = null;
-  var voicepad = null;
   var offlineVoice = null;
-  var voiceEngine = null;
-  var voiceWatchdog = null;
-  var voiceHeard = false;
-  var VOICE_ENGINE_KEY = 'mathfun10.voice.engine';
 
   var PRAISE = ['哇塞，太棒啦！', '哇塞，答对啦！', '好厉害呀！', '真聪明呀！', '绝啦，完美！', '哇塞，答得漂亮！'];
   var PRAISE_CLIPS = ['praise_1', 'praise_2', 'praise_3', 'praise_4', 'praise_5', 'praise_6'];
@@ -435,36 +429,12 @@
     return 'keypad';
   }
 
-  function webVoiceSupported() {
-    return !!(window.MathVoice && window.MathVoice.VoicePad.supported());
-  }
-
   function offlineVoiceSupported() {
     return !!(window.MathOfflineVoice && window.MathOfflineVoice.supported());
   }
 
   function voiceSupported() {
-    return webVoiceSupported() || offlineVoiceSupported();
-  }
-
-  function savedVoiceEngine() {
-    try {
-      return window.localStorage.getItem(VOICE_ENGINE_KEY);
-    } catch (err) {
-      return null;
-    }
-  }
-
-  function rememberVoiceEngine(engine) {
-    try {
-      window.localStorage.setItem(VOICE_ENGINE_KEY, engine);
-    } catch (err) {}
-  }
-
-  function preferredVoiceEngine() {
-    if (savedVoiceEngine() === 'offline' && offlineVoiceSupported()) return 'offline';
-    if (webVoiceSupported()) return 'web';
-    return offlineVoiceSupported() ? 'offline' : null;
+    return offlineVoiceSupported();
   }
 
   function offlineModelDownloaded() {
@@ -547,45 +517,27 @@
     offlineVoice = new window.MathOfflineVoice.VoicePad({
       onAnswer: submitVoiceAnswer,
       onTranscript: renderVoiceTranscript,
-      onState: function (state, info) {
-        renderVoiceState(state, info, 'offline');
-      }
+      onState: renderVoiceState
     });
     window.__mathfunOfflineVoice = offlineVoice;
     return offlineVoice;
   }
 
   function startVoice() {
-    if (!session || locked) return;
-    var engine = preferredVoiceEngine();
-    if (!engine) return;
+    if (!session || locked || !offlineVoiceSupported()) return;
     voiceStop();
-    voiceEngine = engine;
-    els.voicepad.classList.toggle('offline', engine === 'offline');
-    els.voiceOfflineBtn.hidden = true;
-    if (engine === 'offline') {
-      els.voicePreview.textContent = '?';
-      els.voiceTranscript.textContent = '正在准备离线语音…';
-      ensureOfflineVoice().setEnabled(true);
-    } else {
-      voicepad.setEnabled(true);
-    }
+    els.voicepad.classList.add('offline');
+    els.voicePreview.textContent = '?';
+    els.voiceTranscript.textContent = offlineModelDownloaded()
+      ? '正在加载离线语音…'
+      : '正在准备离线语音…';
+    ensureOfflineVoice().setEnabled(true);
   }
 
   function voiceStop() {
-    if (voicepad) voicepad.setEnabled(false);
     if (offlineVoice) offlineVoice.setEnabled(false);
-    voiceEngine = null;
-    clearTimeout(voiceWatchdog);
     setVoiceListening(false);
     els.voicepad.classList.remove('offline', 'loading');
-  }
-
-  function switchToOfflineVoice() {
-    if (!session || locked || currentInputMode() !== 'voice' || !offlineVoiceSupported()) return false;
-    rememberVoiceEngine('offline');
-    startVoice();
-    return true;
   }
 
   function fallbackToKeypad(hint, note, message) {
@@ -599,25 +551,8 @@
     if (message) els.feedback.textContent = message;
   }
 
-  function armVoiceWatchdog() {
-    clearTimeout(voiceWatchdog);
-    voiceWatchdog = setTimeout(function () {
-      if (!session || locked || currentInputMode() !== 'voice' || voiceHeard || voiceEngine !== 'web') return;
-      if (offlineVoiceSupported()) {
-        els.voiceHint.textContent = '网络语音没反应，可以改用离线语音';
-        els.voiceTranscript.textContent = '点下面的「用离线语音」，第一次要下载语音包';
-        els.voiceOfflineBtn.hidden = false;
-      } else {
-        els.voiceHint.textContent = '一直没识别到声音，浏览器语音服务可能连不上';
-        els.voiceTranscript.textContent = '试试用 Edge 或 Safari 打开，或切回按键';
-      }
-    }, 7000);
-  }
-
-  function renderVoiceState(state, info, engine) {
-    engine = engine || 'web';
+  function renderVoiceState(state, info) {
     if (currentInputMode() !== 'voice') return;
-    if (engine !== voiceEngine) return;
     if (state === 'loading') {
       setVoiceListening(false);
       els.voicepad.classList.add('loading');
@@ -630,49 +565,23 @@
     els.voicepad.classList.remove('loading');
     if (state === 'listening') {
       setVoiceListening(true);
-      if (engine === 'offline') {
-        els.voiceHint.textContent = '离线听写中，直接说出答案';
-        els.voiceTranscript.textContent = '对着麦克风说出答案';
-      } else {
-        els.voiceHint.textContent = '我在听，说「七」或者「7」';
-        if (!els.voicePreview.textContent || els.voicePreview.textContent === '?') {
-          els.voiceTranscript.textContent = '对着麦克风说出答案';
-        }
-        armVoiceWatchdog();
-      }
+      els.voiceHint.textContent = '离线听写中，直接说出答案';
+      els.voiceTranscript.textContent = '对着麦克风说出答案';
       return;
     }
     setVoiceListening(false);
-    if (state === 'no-speech') {
-      els.voiceHint.textContent = '没听到声音，靠近麦克风再说一次';
-      return;
-    }
     if (state === 'blocked') {
       fallbackToKeypad('麦克风没打开，先用按键吧', '需要允许麦克风权限', '麦克风没打开，先按键回答吧');
-    } else if (state === 'service' || state === 'network') {
-      if (engine === 'web' && offlineVoiceSupported()) {
-        els.voiceHint.textContent = '网络语音连不上，切换到离线语音…';
-        els.voiceTranscript.textContent = '第一次要等它下载语音包';
-        switchToOfflineVoice();
-        return;
-      }
-      fallbackToKeypad('语音暂时用不了，先按键吧', '语音服务连接不上', '语音暂时用不了，先按键回答吧');
     } else if (state === 'no-mic') {
       fallbackToKeypad('语音暂时用不了，先按键吧', '没有找到麦克风', '语音暂时用不了，先按键回答吧');
     } else if (state === 'error') {
-      els.voiceHint.textContent = engine === 'offline'
-        ? '离线语音没起来：' + (info || '再试一次')
-        : '语音识别出错了，点「重新听」再试';
+      els.voiceHint.textContent = '离线语音没起来：' + (info || '再试一次');
       els.voiceTranscript.textContent = '点「重新听」再试，或者切回按键';
       els.voiceRetry.hidden = false;
-    } else if (state === 'idle') {
-      els.voiceHint.textContent = locked ? '听到答案会自动提交' : '点「重新听」继续';
     }
   }
 
   function renderVoiceTranscript(text, isFinal) {
-    voiceHeard = true;
-    clearTimeout(voiceWatchdog);
     els.voiceTranscript.textContent = '听到：' + text;
     var value = window.MathVoice.parseAnswer(text);
     if (value !== null) els.voicePreview.textContent = String(value);
@@ -833,12 +742,9 @@
     setPadEnabled(true);
     locked = false;
     handpad.clear();
-    voiceHeard = false;
-    clearTimeout(voiceWatchdog);
     els.voicePreview.textContent = '?';
     els.voiceTranscript.textContent = '对着麦克风说出答案';
     els.voiceHint.textContent = '听到答案会自动提交';
-    els.voiceOfflineBtn.hidden = true;
     els.voicepad.classList.remove('loading');
     // 语音模式开听前停掉上一题的语音，避免麦克风把自己的播报当成答案
     if (currentInputMode() === 'voice') sound.cancelSpeech();
@@ -1513,17 +1419,9 @@
       net: handNet,
       onChange: renderHandResult
     });
-    voicepad = new window.MathVoice.VoicePad({
-      onAnswer: submitVoiceAnswer,
-      onTranscript: renderVoiceTranscript,
-      onState: function (state, info) {
-        renderVoiceState(state, info, 'web');
-      }
-    });
     els.modeVoiceBtn.hidden = !voiceSupported();
     window.__mathfunHand = handpad;
     window.__mathfunHandNet = handNet;
-    window.__mathfunVoice = voicepad;
     renderLocalAccounts();
 
     window.__mathfunSound = sound;
@@ -1629,25 +1527,12 @@
 
     els.voiceRetry.addEventListener('click', function () {
       if (!session || locked) return;
-      var pad = voiceEngine === 'offline' ? ensureOfflineVoice() : voicepad;
-      if (!pad) return;
+      var pad = ensureOfflineVoice();
       sound.click();
-      voiceHeard = false;
-      clearTimeout(voiceWatchdog);
       els.voicePreview.textContent = '?';
-      els.voiceHint.textContent = voiceEngine === 'offline' ? '离线听写中，直接说出答案' : '我在听，说「七」或者「7」';
+      els.voiceHint.textContent = '离线听写中，直接说出答案';
       els.voiceTranscript.textContent = '对着麦克风说出答案';
       pad.retry();
-    });
-
-    els.voiceOfflineBtn.addEventListener('click', function () {
-      if (!session || locked) return;
-      sound.click();
-      voiceHeard = false;
-      clearTimeout(voiceWatchdog);
-      els.voiceOfflineBtn.hidden = true;
-      els.feedback.textContent = '';
-      switchToOfflineVoice();
     });
 
     els.handClear.addEventListener('click', function () {

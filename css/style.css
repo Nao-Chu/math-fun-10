@@ -725,16 +725,6 @@ body::after {
   margin-left: auto;
 }
 
-.voicepad .hand-btn + .hand-btn {
-  margin-left: 8px;
-}
-
-#voiceOfflineBtn {
-  background: var(--purple);
-  color: #fff;
-  box-shadow: 0 5px 0 #5B3FE0, 0 8px 16px rgba(124, 92, 255, 0.3);
-}
-
 .voicepad.offline .voice-mic {
   background: linear-gradient(140deg, #7FB8FF, #4C7DFF);
   box-shadow: 0 10px 20px rgba(76, 125, 255, 0.32);
