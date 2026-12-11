@@ -22,41 +22,82 @@ function fakeStorage(initial) {
   };
 }
 
-test('出题：每轮 10 道、不重复、范围合法', function () {
+test('出题：默认简易版，每轮 10 道、不重复、10 以内', function () {
   for (let round = 0; round < 300; round += 1) {
     const questions = core.generateRound(10);
     assert.strictEqual(questions.length, 10);
     const keys = new Set(questions.map(core.questionKey));
     assert.strictEqual(keys.size, 10);
     questions.forEach(function (q) {
-      assert.ok(q.a >= 0 && q.a <= 9, 'a 越界');
-      assert.ok(q.b >= 0 && q.b <= 9, 'b 越界');
-      assert.ok(q.answer >= 0 && q.answer <= 18, '答案应为 0-18');
+      assert.ok(q.a >= 0 && q.a <= 10, 'a 越界');
+      assert.ok(q.b >= 0 && q.b <= 10, 'b 越界');
+      assert.ok(q.answer >= 0 && q.answer <= 10, '答案应为 0-10');
       if (q.op === '+') {
         assert.strictEqual(q.a + q.b, q.answer);
-        assert.ok(q.a + q.b <= 18);
+        assert.ok(q.a + q.b <= 10);
       } else {
         assert.strictEqual(q.op, '-');
         assert.strictEqual(q.a - q.b, q.answer);
-        assert.ok(q.answer >= 0, '减法不应出现负数');
+        assert.ok(q.b <= q.a, '减法不应出现负数');
       }
     });
   }
 });
 
+test('出题：进阶版保持 20 以内范围', function () {
+  let sawBig = false;
+  for (let round = 0; round < 200; round += 1) {
+    const questions = core.generateRound(10, 'full');
+    assert.strictEqual(questions.length, 10);
+    questions.forEach(function (q) {
+      assert.ok(q.a >= 0 && q.a <= 9, 'a 越界');
+      assert.ok(q.b >= 0 && q.b <= 9, 'b 越界');
+      assert.ok(q.answer >= 0 && q.answer <= 18, '答案应为 0-18');
+      if (q.op === '+') {
+        assert.ok(q.a + q.b <= 18);
+      } else {
+        assert.ok(q.b <= q.a, '减法不应出现负数');
+      }
+      if (q.answer > 10) sawBig = true;
+    });
+  }
+  assert.ok(sawBig, '进阶版应出现大于 10 的答案');
+});
+
 test('加减法生成器覆盖各自答案范围', function () {
-  const addAnswers = new Set();
-  const subAnswers = new Set();
-  for (let i = 0; i < 4000; i += 1) {
-    addAnswers.add(core.makeAddition().answer);
-    subAnswers.add(core.makeSubtraction().answer);
+  const easyAdd = new Set();
+  const easySub = new Set();
+  const fullAdd = new Set();
+  const fullSub = new Set();
+  for (let i = 0; i < 6000; i += 1) {
+    easyAdd.add(core.makeAddition().answer);
+    easySub.add(core.makeSubtraction().answer);
+    fullAdd.add(core.makeAddition('full').answer);
+    fullSub.add(core.makeSubtraction('full').answer);
+  }
+  for (let n = 0; n <= 10; n += 1) {
+    assert.ok(easyAdd.has(n), '简易加法缺少答案 ' + n);
+    assert.ok(easySub.has(n), '简易减法缺少答案 ' + n);
   }
   for (let n = 0; n <= 18; n += 1) {
-    assert.ok(addAnswers.has(n), '加法缺少答案 ' + n);
+    assert.ok(fullAdd.has(n), '进阶加法缺少答案 ' + n);
   }
   for (let n = 0; n <= 9; n += 1) {
-    assert.ok(subAnswers.has(n), '减法缺少答案 ' + n);
+    assert.ok(fullSub.has(n), '进阶减法缺少答案 ' + n);
   }
+});
+
+test('难度：默认为简易版，存档可切换并容错', function () {
+  assert.strictEqual(core.DEFAULT_DIFFICULTY, 'easy');
+  assert.strictEqual(core.defaultProfile('甲').difficulty, 'easy');
+  assert.strictEqual(core.normalizeProfile({}, '甲').difficulty, 'easy');
+  assert.strictEqual(core.normalizeProfile({ difficulty: 'full' }, '甲').difficulty, 'full');
+  assert.strictEqual(core.normalizeProfile({ difficulty: '没这个' }, '甲').difficulty, 'easy');
+  const easyEntry = { a: 10, b: 3, op: '-', answer: 7, wrongCount: 1, streak: 0, lastWrong: 1 };
+  const tooBig = { a: 11, b: 3, op: '-', answer: 8, wrongCount: 1, streak: 0, lastWrong: 1 };
+  const book = core.normalizeProfile({ wrongBook: [easyEntry, tooBig] }, '甲').wrongBook;
+  assert.strictEqual(book.length, 1, '错题本应接受 10、拒绝 11');
+  assert.strictEqual(book[0].a, 10);
 });
 
 test('错题本：答错累计次数并清零连对', function () {

@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#FFF3DC">
-  <meta name="description" content="20以内加减法口算训练（0~9 与 0~9 相加减）：用户名登录、每天100道、趣味闯关、错题复习、计时挑战、训练日历与等级排行榜。">
-  <title>口算小勇士 · 20以内加减</title>
+  <meta name="description" content="10以内/20以内加减法口算训练（默认简易版10以内，可切换进阶版）：用户名登录、每天100道、趣味闯关、错题复习、计时挑战、训练日历与等级排行榜。">
+  <title>口算小勇士 · 10/20以内加减</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🦊</text></svg>">
   <link rel="stylesheet" href="css/style.css">
 </head>
@@ -51,7 +51,7 @@
     <div class="home-main">
       <div class="mascot" aria-hidden="true">🦊</div>
       <h1 class="title">口算小勇士</h1>
-      <p class="subtitle">20 以内加减法 · 每天闯关 100 道</p>
+      <p class="subtitle" id="homeSubtitle">10 以内加减法 · 每天闯关 100 道</p>
 
       <div class="card progress-card">
         <div class="progress-head">
@@ -65,6 +65,10 @@
       </div>
 
       <div class="actions">
+        <div class="level-switch" id="levelSwitch" role="group" aria-label="选择难度">
+          <button class="switch-btn active" id="levelEasyBtn" type="button" aria-pressed="true">🌱 简易版 · 10以内</button>
+          <button class="switch-btn" id="levelFullBtn" type="button" aria-pressed="false">🚀 进阶版 · 20以内</button>
+        </div>
         <button class="btn btn-primary" id="startBtn" type="button">
           <span class="btn-emoji">🚀</span>
           <span>开始训练<small>10 道题 · 练到又快又准</small></span>

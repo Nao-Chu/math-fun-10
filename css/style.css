@@ -145,6 +145,18 @@ body::after {
   margin-top: 18px;
 }
 
+.level-switch {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+
+.level-switch .switch-btn {
+  font-size: 14px;
+  padding: 8px 16px;
+}
+
 .btn {
   border: none;
   cursor: pointer;

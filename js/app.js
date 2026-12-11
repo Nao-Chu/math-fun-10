@@ -36,6 +36,7 @@
     homeAvatar: $('homeAvatar'),
     homeName: $('homeName'),
     homeLevel: $('homeLevel'),
+    homeSubtitle: $('homeSubtitle'),
     soundToggle: $('soundToggle'),
     todayFraction: $('todayFraction'),
     goalFill: $('goalFill'),
@@ -47,6 +48,8 @@
     challengeBest: $('challengeBest'),
     reviewBtn: $('reviewBtn'),
     reviewCount: $('reviewCount'),
+    levelEasyBtn: $('levelEasyBtn'),
+    levelFullBtn: $('levelFullBtn'),
     calendarBtn: $('calendarBtn'),
     leaderBtn: $('leaderBtn'),
     statsBtn: $('statsBtn'),
@@ -300,6 +303,7 @@
     els.homeAvatar.textContent = profile.avatar;
     els.homeName.textContent = root.currentUser;
     els.homeLevel.textContent = 'Lv.' + level.level + ' ' + level.title;
+    applyDifficulty();
 
     els.todayFraction.textContent = day.questions + ' / ' + goal + ' 道';
     var pct = goal > 0 ? Math.min(100, (day.questions / goal) * 100) : 0;
@@ -370,6 +374,34 @@
       keys[i].disabled = !enabled;
       if (enabled) keys[i].classList.remove('right', 'wrong', 'hint');
     }
+  }
+
+  // ---------- 难度 ----------
+
+  function currentDifficulty() {
+    return profile && profile.difficulty === 'full' ? 'full' : 'easy';
+  }
+
+  function applyDifficulty() {
+    var full = currentDifficulty() === 'full';
+    els.levelEasyBtn.classList.toggle('active', !full);
+    els.levelFullBtn.classList.toggle('active', full);
+    els.levelEasyBtn.setAttribute('aria-pressed', String(!full));
+    els.levelFullBtn.setAttribute('aria-pressed', String(full));
+    els.homeSubtitle.textContent = full
+      ? '20 以内加减法 · 每天闯关 100 道'
+      : '10 以内加减法 · 每天闯关 100 道';
+  }
+
+  function setDifficulty(diff) {
+    if (!profile) return;
+    diff = diff === 'full' ? 'full' : 'easy';
+    if (diff !== currentDifficulty()) {
+      profile.difficulty = diff;
+      save();
+      sound.click();
+    }
+    applyDifficulty();
   }
 
   // ---------- 手写输入 ----------
@@ -468,14 +500,14 @@
         return;
       }
     } else {
-      questions = core.generateRound(core.ROUND_SIZE);
+      questions = core.generateRound(core.ROUND_SIZE, currentDifficulty());
     }
     beginSession(mode, questions);
   }
 
   function startChallenge() {
     if (!profile) return;
-    beginSession('challenge', core.generateRound(core.CHALLENGE_MAX_QUESTIONS));
+    beginSession('challenge', core.generateRound(core.CHALLENGE_MAX_QUESTIONS, currentDifficulty()));
   }
 
   function beginSession(mode, questions) {
@@ -1304,6 +1336,14 @@
       if (!profile || !profile.wrongBook.length) return;
       sound.click();
       startRound('review');
+    });
+
+    els.levelEasyBtn.addEventListener('click', function () {
+      setDifficulty('easy');
+    });
+
+    els.levelFullBtn.addEventListener('click', function () {
+      setDifficulty('full');
     });
 
     els.statsBtn.addEventListener('click', function () {
