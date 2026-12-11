@@ -1,9 +1,9 @@
-/* 数字手写识别：笔画光栅化、数字分割、MNIST 风格归一化与量化 MLP 推理，无第三方依赖 */
+/* 数字手写识别：笔画光栅化、数字分割、MNIST 风格归一化与量化 CNN 推理，无第三方依赖 */
 (function (global) {
   'use strict';
 
   var MODEL_URL = 'assets/model/digits.json';
-  var MODEL_VERSION = '1';
+  var MODEL_VERSION = '2';
   var RASTER = 320; // 识别光栅边长
   var PAD = 18; // 光栅内边距
   var MIN_GAP_RATIO = 0.14; // 数字间的最小空隙（相对字高）
@@ -45,55 +45,151 @@
   };
 
   DigitNet.prototype.setModel = function (json) {
-    this.inSize = json.arch[0];
-    this.hidSize = json.arch[1];
-    this.outSize = json.arch[2];
-    this.w1 = decodeInt8(json.w1.data, json.w1.scale);
-    this.b1 = decodeInt8(json.b1.data, json.b1.scale);
-    this.w2 = decodeInt8(json.w2.data, json.w2.scale);
-    this.b2 = decodeInt8(json.b2.data, json.b2.scale);
+    if (!json || !json.layers || !json.arch) throw new Error('模型格式不对');
+    this.arch = json.arch;
+    this.layers = {};
+    var names = [
+      'conv1.weight', 'conv1.bias', 'conv2.weight', 'conv2.bias',
+      'fc1.weight', 'fc1.bias', 'fc2.weight', 'fc2.bias'
+    ];
+    for (var i = 0; i < names.length; i++) {
+      var raw = json.layers[names[i]];
+      var decoded = decodeInt8(raw.data, raw.scale);
+      var floats = new Float32Array(decoded.data.length);
+      for (var k = 0; k < floats.length; k++) {
+        floats[k] = decoded.data[k] * decoded.scale;
+      }
+      this.layers[names[i]] = floats;
+    }
     this.ready = true;
     this.loading = Promise.resolve(this);
   };
 
   DigitNet.prototype.predict = function (pixels) {
     if (!this.ready) return null;
-    var n1 = this.hidSize;
-    var n2 = this.outSize;
-    var w1 = this.w1.data;
-    var b1 = this.b1.data;
-    var hid = new Float32Array(n1);
-    for (var k = 0; k < this.inSize; k++) {
-      var v = pixels[k];
-      if (v <= 0) continue;
-      var base = k * n1;
-      for (var j = 0; j < n1; j++) hid[j] += v * w1[base + j];
+    var c1n = this.arch.c1;
+    var c2n = this.arch.c2;
+    var f1n = this.arch.f1;
+    var l = this.layers;
+    var w1 = l['conv1.weight'];
+    var b1 = l['conv1.bias'];
+    var w2 = l['conv2.weight'];
+    var b2 = l['conv2.bias'];
+    var wf1 = l['fc1.weight'];
+    var bf1 = l['fc1.bias'];
+    var wf2 = l['fc2.weight'];
+    var bf2 = l['fc2.bias'];
+
+    // conv1 5×5 pad2 + ReLU：1×28×28 → c1×28×28
+    var conv1 = new Float32Array(c1n * 784);
+    for (var oy = 0; oy < 28; oy++) {
+      for (var ox = 0; ox < 28; ox++) {
+        for (var oc = 0; oc < c1n; oc++) {
+          var sum = b1[oc];
+          var wb = oc * 25;
+          for (var ky = 0; ky < 5; ky++) {
+            var iy = oy + ky - 2;
+            if (iy < 0 || iy > 27) continue;
+            for (var kx = 0; kx < 5; kx++) {
+              var ix = ox + kx - 2;
+              if (ix < 0 || ix > 27) continue;
+              var v = pixels[iy * 28 + ix];
+              if (v) sum += v * w1[wb + ky * 5 + kx];
+            }
+          }
+          conv1[(oc * 28 + oy) * 28 + ox] = sum > 0 ? sum : 0;
+        }
+      }
     }
-    var s1 = this.w1.scale;
-    var sb1 = this.b1.scale;
-    for (var j1 = 0; j1 < n1; j1++) {
-      var h = hid[j1] * s1 + b1[j1] * sb1;
-      hid[j1] = h > 0 ? h : 0;
+
+    // 2×2 最大池化：c1×28×28 → c1×14×14
+    var c1w = c1n * 14 * 14;
+    var p1 = new Float32Array(c1w);
+    for (var c = 0; c < c1n; c++) {
+      for (var y = 0; y < 14; y++) {
+        for (var x = 0; x < 14; x++) {
+          var m = 0;
+          for (var dy = 0; dy < 2; dy++) {
+            for (var dx = 0; dx < 2; dx++) {
+              var pv = conv1[(c * 28 + (y * 2 + dy)) * 28 + (x * 2 + dx)];
+              if (pv > m) m = pv;
+            }
+          }
+          p1[(c * 14 + y) * 14 + x] = m;
+        }
+      }
     }
-    var w2 = this.w2.data;
-    var b2 = this.b2.data;
-    var s2 = this.w2.scale;
-    var sb2 = this.b2.scale;
-    var logits = new Float32Array(n2);
+
+    // conv2 5×5 pad2 + ReLU：c1×14×14 → c2×14×14
+    var conv2 = new Float32Array(c2n * 196);
+    var w2Stride = c1n * 25;
+    for (var oy2 = 0; oy2 < 14; oy2++) {
+      for (var ox2 = 0; ox2 < 14; ox2++) {
+        for (var oc2 = 0; oc2 < c2n; oc2++) {
+          var sum2 = b2[oc2];
+          var wb2 = oc2 * w2Stride;
+          for (var ky2 = 0; ky2 < 5; ky2++) {
+            var iy2 = oy2 + ky2 - 2;
+            if (iy2 < 0 || iy2 > 13) continue;
+            for (var kx2 = 0; kx2 < 5; kx2++) {
+              var ix2 = ox2 + kx2 - 2;
+              if (ix2 < 0 || ix2 > 13) continue;
+              var koff = ky2 * 5 + kx2;
+              for (var ci = 0; ci < c1n; ci++) {
+                var pv2 = p1[(ci * 14 + iy2) * 14 + ix2];
+                if (pv2) sum2 += pv2 * w2[wb2 + ci * 25 + koff];
+              }
+            }
+          }
+          conv2[(oc2 * 14 + oy2) * 14 + ox2] = sum2 > 0 ? sum2 : 0;
+        }
+      }
+    }
+
+    // 2×2 最大池化：c2×14×14 → c2×7×7
+    var flatSize = c2n * 49;
+    var flat = new Float32Array(flatSize);
+    for (var c2 = 0; c2 < c2n; c2++) {
+      for (var y2 = 0; y2 < 7; y2++) {
+        for (var x2 = 0; x2 < 7; x2++) {
+          var m2 = 0;
+          for (var dy2 = 0; dy2 < 2; dy2++) {
+            for (var dx2 = 0; dx2 < 2; dx2++) {
+              var pv3 = conv2[(c2 * 14 + (y2 * 2 + dy2)) * 14 + (x2 * 2 + dx2)];
+              if (pv3 > m2) m2 = pv3;
+            }
+          }
+          flat[(c2 * 7 + y2) * 7 + x2] = m2;
+        }
+      }
+    }
+
+    // 全连接 1：flatSize → f1，ReLU
+    var hid = new Float32Array(f1n);
+    for (var u = 0; u < f1n; u++) {
+      var s1 = bf1[u];
+      var base1 = u * flatSize;
+      for (var k1 = 0; k1 < flatSize; k1++) s1 += flat[k1] * wf1[base1 + k1];
+      hid[u] = s1 > 0 ? s1 : 0;
+    }
+
+    // 全连接 2：f1 → 10
+    var logits = new Float32Array(10);
     var best = -Infinity;
-    for (var c = 0; c < n2; c++) {
-      var acc = 0;
-      for (var k2 = 0; k2 < n1; k2++) acc += hid[k2] * w2[k2 * n2 + c];
-      logits[c] = acc * s2 + b2[c] * sb2;
-      if (logits[c] > best) best = logits[c];
+    for (var c3 = 0; c3 < 10; c3++) {
+      var s3 = bf2[c3];
+      var base3 = c3 * f1n;
+      for (var k3 = 0; k3 < f1n; k3++) s3 += hid[k3] * wf2[base3 + k3];
+      logits[c3] = s3;
+      if (s3 > best) best = s3;
     }
-    var sum = 0;
-    for (var c2 = 0; c2 < n2; c2++) sum += Math.exp(logits[c2] - best);
+    var sum3 = 0;
+    for (var c4 = 0; c4 < 10; c4++) sum3 += Math.exp(logits[c4] - best);
     var digit = 0;
-    for (var c3 = 1; c3 < n2; c3++) {
-      if (logits[c3] > logits[digit]) digit = c3;
+    for (var c5 = 1; c5 < 10; c5++) {
+      if (logits[c5] > logits[digit]) digit = c5;
     }
-    return { digit: digit, confidence: 1 / sum, logits: logits };
+    return { digit: digit, confidence: 1 / sum3, logits: logits };
   };
 
   // 按竖直投影空隙把光栅切成数字外接框
@@ -302,16 +398,17 @@
     this.redraw();
   };
 
-  Handpad.prototype._paint = function (ctx, stroke) {
+  Handpad.prototype._paint = function (ctx, stroke, lineWidth) {
     var pts = stroke.points;
     if (!pts.length) return;
+    var lw = lineWidth || stroke.width;
     if (pts.length === 1) {
       ctx.beginPath();
-      ctx.arc(pts[0].x, pts[0].y, stroke.width / 2, 0, Math.PI * 2);
+      ctx.arc(pts[0].x, pts[0].y, lw / 2, 0, Math.PI * 2);
       ctx.fill();
       return;
     }
-    ctx.lineWidth = stroke.width;
+    ctx.lineWidth = lw;
     ctx.beginPath();
     ctx.moveTo(pts[0].x, pts[0].y);
     for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
@@ -396,7 +493,11 @@
     ctx.fillStyle = '#000';
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    for (var i = 0; i < this.strokes.length; i++) this._paint(ctx, this.strokes[i]);
+    // MNIST 笔迹在 28×28 里约 3px 粗；按字高换算成识别用线宽，避免大字变细、小字变粗
+    var recogWidth = Math.max(12, bbox.h * 0.15);
+    for (var i = 0; i < this.strokes.length; i++) {
+      this._paint(ctx, this.strokes[i], Math.max(this.strokes[i].width, recogWidth));
+    }
     ctx.restore();
     var img = ctx.getImageData(0, 0, RASTER, RASTER).data;
     var alpha = new Uint8Array(RASTER * RASTER);
