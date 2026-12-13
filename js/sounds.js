@@ -30,6 +30,8 @@
     this.musicTimer = null;
     this.musicStep = 0;
     this.musicNextTime = 0;
+    this.musicLevel = 1;
+    this.musicDuck = 1;
     this.lastSpoken = '';
     this.voiceToken = 0;
     this.clipSources = [];
@@ -113,6 +115,7 @@
     this.musicPlaying = true;
     this.musicStep = 0;
     this.musicNextTime = ctx.currentTime + 0.08;
+    this._applyMusicGain();
     var self = this;
     this._scheduleMusic();
     this.musicTimer = setInterval(function () {
@@ -128,13 +131,23 @@
     }
   };
 
-  SoundEngine.prototype._duckMusic = function (on) {
+  SoundEngine.prototype._applyMusicGain = function () {
     if (!this.musicGain || !this.ctx) return;
     var now = this.ctx.currentTime;
     var param = this.musicGain.gain;
     param.cancelScheduledValues(now);
     param.setValueAtTime(param.value, now);
-    param.linearRampToValueAtTime(on ? 0.28 : 1, now + 0.15);
+    param.linearRampToValueAtTime(this.musicLevel * this.musicDuck, now + 0.15);
+  };
+
+  SoundEngine.prototype.setMusicLevel = function (level) {
+    this.musicLevel = Math.max(0, Math.min(1, level == null ? 1 : level));
+    this._applyMusicGain();
+  };
+
+  SoundEngine.prototype._duckMusic = function (on) {
+    this.musicDuck = on ? 0.28 : 1;
+    this._applyMusicGain();
   };
 
   SoundEngine.prototype._pickVoice = function () {

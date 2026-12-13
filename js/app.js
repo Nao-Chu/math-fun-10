@@ -303,6 +303,7 @@
   function logout() {
     root.currentUser = '';
     profile = null;
+    sound.setMusicLevel(1);
     sound.stopMusic();
     sound.cancelSpeech();
     save();
@@ -483,12 +484,17 @@
       handpad.setEnabled(false);
     }
     if (voice) {
-      // 语音识别时停掉背景音乐，避免麦克风把 BGM 当成人声
-      sound.stopMusic();
+      // 语音听写时只把背景音乐调低，避免盖住孩子的声音，但不完全静音
+      sound.setMusicLevel(0.4);
+      if (session && profile && profile.soundOn) {
+        if (!sound.musicPlaying) sound.startMusic();
+        sound.preloadVoice();
+      }
       if (locked) voiceStop();
       else startVoice();
     } else {
       voiceStop();
+      sound.setMusicLevel(1);
       if (session && profile && profile.soundOn) sound.startMusic();
     }
   }
@@ -840,7 +846,8 @@
         updateChallengeInfo();
         scheduleAdvance(240);
       } else {
-        scheduleAdvance(800);
+        // 语音模式下等鼓励语音播完再开下一题，避免麦克风把自己的播报听进去
+        scheduleAdvance(currentInputMode() === 'voice' ? 1900 : 800);
       }
     } else {
       day.wrong += 1;
@@ -861,7 +868,7 @@
       save();
       setPadEnabled(false);
       updateChallengeInfo();
-      scheduleAdvance(session.mode === 'challenge' ? 900 : 2700);
+      scheduleAdvance(session.mode === 'challenge' ? 900 : currentInputMode() === 'voice' ? 3400 : 2700);
     }
   }
 
@@ -927,6 +934,7 @@
     setPadEnabled(false);
     handpad.setEnabled(false);
     voiceStop();
+    sound.setMusicLevel(1);
 
     var day = dayStats();
     day.rounds += 1;
@@ -1020,6 +1028,7 @@
     setPadEnabled(false);
     handpad.setEnabled(false);
     voiceStop();
+    sound.setMusicLevel(1);
 
     var day = dayStats();
     day.challengePlays += 1;
@@ -1422,6 +1431,7 @@
     locked = false;
     handpad.setEnabled(false);
     voiceStop();
+    sound.setMusicLevel(1);
     renderHome();
     showScreen('home');
   }
