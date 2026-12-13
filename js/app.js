@@ -611,6 +611,8 @@
   function submitVoiceAnswer(value) {
     if (!session || locked) return;
     if (value < 0 || value > 18) return;
+    // 自己正在播报（或刚播完有回声）时听到的内容一律忽略，不打断播报
+    if (sound.isSpeaking() || sound.spokeRecently(450)) return;
     voiceStop();
     handleAnswer(value, null);
   }
@@ -768,8 +770,6 @@
     els.voicepad.classList.remove('loading');
     els.voiceProgress.hidden = true;
     els.voiceProgressFill.style.width = '0%';
-    // 语音模式开听前停掉上一题的语音，避免麦克风把自己的播报当成答案
-    if (currentInputMode() === 'voice') sound.cancelSpeech();
     applyInputMode(currentInputMode());
     questionShownAt = performance.now();
     startTicker();
@@ -837,7 +837,7 @@
       var praise = PRAISE[pi];
       els.feedback.textContent = praise + ' ⭐';
       sound.correct();
-      sound.saySequence([PRAISE_CLIPS[pi]], praise);
+      var speech = sound.saySequence([PRAISE_CLIPS[pi]], praise);
       confettiBurst(session.mode === 'challenge' ? 5 : 8);
       updateDots();
       save();
@@ -845,9 +845,11 @@
       if (session.mode === 'challenge') {
         updateChallengeInfo();
         scheduleAdvance(240);
+      } else if (currentInputMode() === 'voice') {
+        // 等鼓励语音完整播完再开下一题；播报期间麦克风听到的内容会被忽略
+        advanceAfterSpeech(speech);
       } else {
-        // 语音模式下等鼓励语音播完再开下一题，避免麦克风把自己的播报听进去
-        scheduleAdvance(currentInputMode() === 'voice' ? 1900 : 800);
+        scheduleAdvance(800);
       }
     } else {
       day.wrong += 1;
@@ -859,7 +861,7 @@
       els.feedback.textContent = '再想想～ 正确答案是 ' + q.answer;
       sound.wrong();
       var wi = Math.floor(Math.random() * WRONG_VOICE.length);
-      sound.saySequence(
+      var wrongSpeech = sound.saySequence(
         [WRONG_CLIPS[wi], 'num_' + q.answer],
         WRONG_VOICE[wi] + ' ' + q.answer + '。',
         130
@@ -868,7 +870,13 @@
       save();
       setPadEnabled(false);
       updateChallengeInfo();
-      scheduleAdvance(session.mode === 'challenge' ? 900 : currentInputMode() === 'voice' ? 3400 : 2700);
+      if (session.mode === 'challenge') {
+        scheduleAdvance(900);
+      } else if (currentInputMode() === 'voice') {
+        advanceAfterSpeech(wrongSpeech);
+      } else {
+        scheduleAdvance(2700);
+      }
     }
   }
 
@@ -892,6 +900,19 @@
         renderQuestion();
       }
     }, ms);
+  }
+
+  function advanceAfterSpeech(speech) {
+    clearTimeout(advanceTimer);
+    var settled = false;
+    var go = function () {
+      if (settled) return;
+      settled = true;
+      scheduleAdvance(260);
+    };
+    advanceTimer = setTimeout(go, 5000);
+    if (speech && speech.then) speech.then(go, go);
+    else go();
   }
 
   // ---------- 每日目标 ----------

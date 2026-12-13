@@ -32,6 +32,8 @@
     this.musicNextTime = 0;
     this.musicLevel = 1;
     this.musicDuck = 1;
+    this.speechActive = false;
+    this.speechEndedAt = 0;
     this.lastSpoken = '';
     this.voiceToken = 0;
     this.clipSources = [];
@@ -91,6 +93,10 @@
 
   SoundEngine.prototype._scheduleMusic = function () {
     if (!this.musicPlaying || !this.ctx) return;
+    // 音频上下文被系统暂停过的话，跳过漏掉的音符而不是一口气补播
+    if (this.musicNextTime < this.ctx.currentTime - 0.25) {
+      this.musicNextTime = this.ctx.currentTime + 0.05;
+    }
     var horizon = this.ctx.currentTime + 0.35;
     while (this.musicNextTime < horizon) {
       var step = this.musicStep % 32;
@@ -113,7 +119,6 @@
     var ctx = this._getCtx();
     if (!ctx) return;
     this.musicPlaying = true;
-    this.musicStep = 0;
     this.musicNextTime = ctx.currentTime + 0.08;
     this._applyMusicGain();
     var self = this;
@@ -228,69 +233,93 @@
   };
 
   SoundEngine.prototype.saySequence = function (names, fallbackText, gap) {
-    if (!this.enabled) return;
+    if (!this.enabled) return Promise.resolve();
     this.lastSpoken = fallbackText || '';
     var self = this;
     this.cancelSpeech();
+    this.speechActive = true;
     if (!names || !names.length || !this._getCtx()) {
-      this.speak(fallbackText);
-      return;
+      return this.speak(fallbackText);
     }
     var token = this.voiceToken;
     var i = 0;
     this._duckMusic(true);
-    var next = function () {
-      if (token !== self.voiceToken) return;
-      if (i >= names.length) {
-        self._duckMusic(false);
-        return;
-      }
-      var name = names[i++];
-      self.loadClip(name).then(function (audio) {
-        if (token !== self.voiceToken) return;
-        if (!audio) {
-          if (fallbackText) self.speak(fallbackText);
-          else self._duckMusic(false);
-          return;
+    return new Promise(function (resolve) {
+      var finish = function () {
+        if (token === self.voiceToken) {
+          self.speechActive = false;
+          self.speechEndedAt = Date.now();
+          self._duckMusic(false);
         }
-        self._playClipNow(audio).then(function () {
-          if (token !== self.voiceToken) return;
-          setTimeout(next, gap == null ? 90 : gap);
+        resolve();
+      };
+      var next = function () {
+        if (token !== self.voiceToken) { resolve(); return; }
+        if (i >= names.length) { finish(); return; }
+        var name = names[i++];
+        self.loadClip(name).then(function (audio) {
+          if (token !== self.voiceToken) { resolve(); return; }
+          if (!audio) {
+            if (fallbackText) {
+              self.speak(fallbackText).then(resolve);
+            } else {
+              finish();
+            }
+            return;
+          }
+          self._playClipNow(audio).then(function () {
+            if (token !== self.voiceToken) { resolve(); return; }
+            setTimeout(next, gap == null ? 90 : gap);
+          });
         });
-      });
-    };
-    next();
+      };
+      next();
+    });
   };
 
   SoundEngine.prototype.speak = function (text) {
-    if (!this.enabled || !text) return;
+    if (!this.enabled || !text) {
+      this.speechActive = false;
+      this.speechEndedAt = Date.now();
+      return Promise.resolve();
+    }
     this.lastSpoken = text;
     var synth = global.speechSynthesis;
     var Utterance = global.SpeechSynthesisUtterance;
-    if (!synth || !Utterance) return;
-    try {
-      synth.cancel();
-      var utter = new Utterance(text);
-      utter.lang = 'zh-CN';
-      utter.rate = 1.12;
-      utter.pitch = 1.85;
-      utter.volume = 1;
-      var voice = this._pickVoice();
-      if (voice) utter.voice = voice;
-      var self = this;
-      utter.onstart = function () {
-        self._duckMusic(true);
-      };
-      utter.onend = function () {
-        self._duckMusic(false);
-      };
-      utter.onerror = function () {
-        self._duckMusic(false);
-      };
-      synth.speak(utter);
-    } catch (err) {
-      this._duckMusic(false);
+    if (!synth || !Utterance) {
+      this.speechActive = false;
+      this.speechEndedAt = Date.now();
+      return Promise.resolve();
     }
+    var self = this;
+    return new Promise(function (resolve) {
+      var done = function () {
+        self.speechActive = false;
+        self.speechEndedAt = Date.now();
+        self._duckMusic(false);
+        resolve();
+      };
+      try {
+        synth.cancel();
+        var utter = new Utterance(text);
+        utter.lang = 'zh-CN';
+        utter.rate = 1.12;
+        utter.pitch = 1.85;
+        utter.volume = 1;
+        var voice = self._pickVoice();
+        if (voice) utter.voice = voice;
+        utter.onstart = function () {
+          self.speechActive = true;
+          self._duckMusic(true);
+        };
+        utter.onend = done;
+        utter.onerror = done;
+        self.speechActive = true;
+        synth.speak(utter);
+      } catch (err) {
+        done();
+      }
+    });
   };
 
   SoundEngine.prototype.cancelSpeech = function () {
@@ -307,7 +336,18 @@
         synth.cancel();
       } catch (err) {}
     }
+    this.speechActive = false;
+    this.speechEndedAt = Date.now();
     this._duckMusic(false);
+  };
+
+  SoundEngine.prototype.isSpeaking = function () {
+    return this.speechActive;
+  };
+
+  // 播报刚结束的一小段时间里，麦克风可能还收到回声，一并忽略
+  SoundEngine.prototype.spokeRecently = function (ms) {
+    return this.speechEndedAt > 0 && Date.now() - this.speechEndedAt < (ms || 400);
   };
 
   SoundEngine.prototype.click = function () {
