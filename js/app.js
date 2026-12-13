@@ -837,7 +837,10 @@
       var praise = PRAISE[pi];
       els.feedback.textContent = praise + ' ⭐';
       sound.correct();
-      var speech = sound.saySequence([PRAISE_CLIPS[pi]], praise);
+      // 语音模式只保留音效和文字，不播鼓励语音，避免麦克风收到自己的声音
+      if (currentInputMode() !== 'voice') {
+        sound.saySequence([PRAISE_CLIPS[pi]], praise);
+      }
       confettiBurst(session.mode === 'challenge' ? 5 : 8);
       updateDots();
       save();
@@ -845,9 +848,6 @@
       if (session.mode === 'challenge') {
         updateChallengeInfo();
         scheduleAdvance(240);
-      } else if (currentInputMode() === 'voice') {
-        // 等鼓励语音完整播完再开下一题；播报期间麦克风听到的内容会被忽略
-        advanceAfterSpeech(speech);
       } else {
         scheduleAdvance(800);
       }
@@ -860,12 +860,14 @@
       els.questionCard.classList.add('wrong');
       els.feedback.textContent = '再想想～ 正确答案是 ' + q.answer;
       sound.wrong();
-      var wi = Math.floor(Math.random() * WRONG_VOICE.length);
-      var wrongSpeech = sound.saySequence(
-        [WRONG_CLIPS[wi], 'num_' + q.answer],
-        WRONG_VOICE[wi] + ' ' + q.answer + '。',
-        130
-      );
+      if (currentInputMode() !== 'voice') {
+        var wi = Math.floor(Math.random() * WRONG_VOICE.length);
+        sound.saySequence(
+          [WRONG_CLIPS[wi], 'num_' + q.answer],
+          WRONG_VOICE[wi] + ' ' + q.answer + '。',
+          130
+        );
+      }
       updateDots();
       save();
       setPadEnabled(false);
@@ -873,7 +875,7 @@
       if (session.mode === 'challenge') {
         scheduleAdvance(900);
       } else if (currentInputMode() === 'voice') {
-        advanceAfterSpeech(wrongSpeech);
+        scheduleAdvance(2000);
       } else {
         scheduleAdvance(2700);
       }
@@ -900,19 +902,6 @@
         renderQuestion();
       }
     }, ms);
-  }
-
-  function advanceAfterSpeech(speech) {
-    clearTimeout(advanceTimer);
-    var settled = false;
-    var go = function () {
-      if (settled) return;
-      settled = true;
-      scheduleAdvance(260);
-    };
-    advanceTimer = setTimeout(go, 5000);
-    if (speech && speech.then) speech.then(go, go);
-    else go();
   }
 
   // ---------- 每日目标 ----------
